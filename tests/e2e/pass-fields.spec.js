@@ -94,6 +94,32 @@ void main() {
     expect(errors).toEqual([])
 })
 
+test('an effect pass viewport with omitted origins resolves them to 0', async ({ page }) => {
+    const errors = await boot(page)
+    const definition = {
+        name: 'Viewport omitted origins',
+        func: 'vpOmitted',
+        passes: [
+            { name: 'base', program: 'blue', inputs: {}, outputs: { color: 'outputTex' } },
+            { name: 'inset', program: 'red', viewport: { width: '100%', height: '50%' }, inputs: {}, outputs: { color: 'outputTex' } },
+        ],
+    }
+    const shaders = { blue: fill('0.0', '0.0', '1.0'), red: fill('1.0', '0.0', '0.0') }
+    // The leftmost column and the bottom row sit inside the box only when the
+    // omitted origins resolve to 0, not to the 1 the pre-fix fallback produced.
+    const points = [[0, 1], [0.5, 1], [0.5, 0.9], [0.5, 0.1]]
+    const result = await programFrame(page, definition, shaders, 'search user\nvpOmitted()\n.write(o0)\nrender(o0)', points)
+    const [corner, bottomRow, inside, outside] = result.pixels
+    for (const pixel of [corner, bottomRow, inside]) {
+        expect(pixel[0]).toBeGreaterThan(200)
+        expect(pixel[2]).toBeLessThan(40)
+    }
+    expect(outside[0]).toBeLessThan(40)
+    expect(outside[2]).toBeGreaterThan(200)
+    expect(result.check.errors).toEqual([])
+    expect(errors).toEqual([])
+})
+
 test('an effect pass viewport box limits where the pass draws, with y: 0 at the bottom', async ({ page }) => {
     const errors = await boot(page)
     const definition = {
