@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const CLI = fileURLToPath(new URL('../../cli/timeline.mjs', import.meta.url))
@@ -62,3 +65,28 @@ test('valid times still parse: the call goes on to read the project folder', () 
         assert.match(result.stderr, /project\.json does not exist/, args.join(' '))
     }
 })
+
+for (const [command, option] of [['snapshot', '--at'], ['render', '--from'], ['render', '--to']]) {
+    for (const json of [false, true]) {
+        test(`${command} ${option} rejects extra time fields before output${json ? ' with --json' : ''}`, () => {
+            const dir = mkdtempSync(join(tmpdir(), 'timeline-time-fields-'))
+            try {
+                const args = [CLI, command, join(dir, 'missing-project'), option, '1:2:3', '--out', join(dir, 'output')]
+                if (json) args.push('--json')
+                const result = spawnSync(process.execPath, args, { encoding: 'utf8' })
+                assert.equal(result.status, 1, result.stderr)
+                const message = '"1:2:3" is not a time; use seconds or minutes:seconds'
+                if (json) {
+                    assert.deepEqual(JSON.parse(result.stdout), { ok: false, error: { message } })
+                    assert.equal(result.stderr, '')
+                } else {
+                    assert.equal(result.stderr.trim(), message)
+                    assert.equal(result.stdout, '')
+                }
+                assert.deepEqual(readdirSync(dir), [])
+            } finally {
+                rmSync(dir, { recursive: true, force: true })
+            }
+        })
+    }
+}

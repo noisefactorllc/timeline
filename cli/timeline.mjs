@@ -75,7 +75,7 @@ function parseArgs(argv) {
 // bad time fails the command (exit 1), as a time outside the sequence does.
 function parseTime(text) {
     const parts = text.trim().split(':').map(part => part.trim() === '' ? NaN : Number(part))
-    if (parts.some(n => !Number.isFinite(n) || n < 0)) throw new Error(`"${text}" is not a time; use seconds or minutes:seconds`)
+    if (parts.length > 2 || parts.some(n => !Number.isFinite(n) || n < 0)) throw new Error(`"${text}" is not a time; use seconds or minutes:seconds`)
     return parts.reduce((total, n) => total * 60 + n, 0)
 }
 
