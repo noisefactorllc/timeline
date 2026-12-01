@@ -82,9 +82,6 @@ export function normalizeProject(raw, { name: fallbackName = 'Untitled project' 
         } else {
             report('error', `media "${id}"`, 'needs a "path" to a file in the project folder')
         }
-        if (Object.hasOwn(m, 'url') && m.url !== undefined && record.path) {
-            report('warning', `media "${id}"`, '"url" is not used in project.json; Timeline reads media from "path"')
-        }
         const source = record.path || ''
         const known = MEDIA_TYPES[extensionOf(source)]
         record.kind = m.kind || known?.[0] || mediaKindOf(m.type) || 'audio'

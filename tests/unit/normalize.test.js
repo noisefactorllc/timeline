@@ -86,10 +86,7 @@ test('project media requires a folder path and ignores url', () => {
     assert.equal(badPathWithUrl.project.media.song.name, 'song')
 
     const pathWithUrl = normalizeProject(minimal({ media: { song: { path: 'media/song.flac', url: 'https://example.com/song.flac' } } }))
-    assert.equal(pathWithUrl.problems.length, 1)
-    assert.equal(pathWithUrl.problems[0].level, 'warning')
-    assert.equal(pathWithUrl.problems[0].where, 'media "song"')
-    assert.match(pathWithUrl.problems[0].message, /"url"/)
+    assert.deepEqual(pathWithUrl.problems, [])
     assert.equal(pathWithUrl.project.media.song.path, 'media/song.flac')
     assert.equal('url' in pathWithUrl.project.media.song, false)
 
