@@ -73,7 +73,7 @@
             "image",
             "video"
           ],
-          "description": "Defaults from the extension: wav, mp3, m4a, aac, ogg, opus and flac are audio; png, jpg, webp, gif, svg and avif are images; mp4, m4v, mov, webm and mkv are video."
+          "description": "Defaults from the extension: wav, mp3, m4a, aac, ogg, oga, opus and flac are audio; png, jpg, jpeg, webp, gif, svg and avif are images; mp4, m4v, mov, webm and mkv are video."
         },
         "name": {
           "type": "string",
