@@ -34,3 +34,20 @@ test('an audio clip without start satisfies the schema and uses the runtime defa
     assert.ok(schema.$defs.audioClip.required.includes('mediaId'))
     assert.equal(schema.$defs.audioClip.properties.start.default, normalized.start)
 })
+
+test('project media without path fails both the schema and normalization, even with url', async () => {
+    const schema = JSON.parse(await readFile(new URL('../../schema/project.schema.json', import.meta.url), 'utf8'))
+    assert.deepEqual(schema.$defs.media.required, ['path'])
+    assert.equal(Object.hasOwn(schema.$defs.media.properties, 'url'), false)
+
+    const entry = { url: 'media/example.png', kind: 'image' }
+    assert.deepEqual(schema.$defs.media.required.filter(key => !Object.hasOwn(entry, key)), ['path'])
+    const { project, problems } = normalizeProject({
+        media: { picture: entry },
+        sequences: { main: { duration: 8, tracks: [] } },
+    })
+    assert.equal(problems.filter(p => p.level === 'error').length, 1)
+    assert.equal(problems[0].where, 'media "picture"')
+    assert.match(problems[0].message, /needs a "path"/)
+    assert.equal('url' in project.media.picture, false)
+})

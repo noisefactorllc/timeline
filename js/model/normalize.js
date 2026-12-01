@@ -74,14 +74,18 @@ export function normalizeProject(raw, { name: fallbackName = 'Untitled project' 
             continue
         }
         const record = { ...m, id }
+        delete record.url
         if (m.path !== undefined) {
             const path = safeMediaPath(m.path)
             if (!path) report('error', `media "${id}"`, `path "${m.path}" must be relative to the project folder, without ".."`)
             record.path = path
-        } else if (!m.url) {
+        } else {
             report('error', `media "${id}"`, 'needs a "path" to a file in the project folder')
         }
-        const source = record.path || m.url || ''
+        if (Object.hasOwn(m, 'url') && m.url !== undefined && record.path) {
+            report('warning', `media "${id}"`, '"url" is not used in project.json; Timeline reads media from "path"')
+        }
+        const source = record.path || ''
         const known = MEDIA_TYPES[extensionOf(source)]
         record.kind = m.kind || known?.[0] || mediaKindOf(m.type) || 'audio'
         if (!MEDIA_KINDS.includes(record.kind)) report('error', `media "${id}"`, `kind "${record.kind}" is not one of ${MEDIA_KINDS.join(', ')}`)

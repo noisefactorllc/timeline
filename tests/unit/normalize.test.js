@@ -67,6 +67,39 @@ test('media paths stay inside the project folder', () => {
     assert.equal(problems[0].level, 'error')
 })
 
+test('project media requires a folder path and ignores url', () => {
+    const urlOnly = normalizeProject(minimal({ media: { picture: { url: 'media/example.png', kind: 'image' } } }))
+    assert.equal(urlOnly.problems.length, 1)
+    assert.equal(urlOnly.problems[0].level, 'error')
+    assert.equal(urlOnly.problems[0].where, 'media "picture"')
+    assert.match(urlOnly.problems[0].message, /needs a "path"/)
+    assert.equal('url' in urlOnly.project.media.picture, false)
+    assert.equal(urlOnly.project.media.picture.name, 'picture')
+
+    const badPathWithUrl = normalizeProject(minimal({ media: { song: { path: '../outside.flac', url: 'media/refinery-drums.flac' } } }))
+    assert.equal(badPathWithUrl.problems.length, 1)
+    assert.equal(badPathWithUrl.problems[0].level, 'error')
+    assert.equal(badPathWithUrl.problems[0].where, 'media "song"')
+    assert.match(badPathWithUrl.problems[0].message, /relative to the project folder/)
+    assert.equal(badPathWithUrl.project.media.song.path, null)
+    assert.equal('url' in badPathWithUrl.project.media.song, false)
+    assert.equal(badPathWithUrl.project.media.song.name, 'song')
+
+    const pathWithUrl = normalizeProject(minimal({ media: { song: { path: 'media/song.flac', url: 'https://example.com/song.flac' } } }))
+    assert.equal(pathWithUrl.problems.length, 1)
+    assert.equal(pathWithUrl.problems[0].level, 'warning')
+    assert.equal(pathWithUrl.problems[0].where, 'media "song"')
+    assert.match(pathWithUrl.problems[0].message, /"url"/)
+    assert.equal(pathWithUrl.project.media.song.path, 'media/song.flac')
+    assert.equal('url' in pathWithUrl.project.media.song, false)
+
+    const empty = normalizeProject(minimal({ media: { empty: {} } }))
+    assert.equal(empty.problems.length, 1)
+    assert.equal(empty.problems[0].level, 'error')
+    assert.equal(empty.problems[0].where, 'media "empty"')
+    assert.match(empty.problems[0].message, /needs a "path"/)
+})
+
 test('transitions must name clips on their own track', () => {
     const raw = minimal()
     raw.sequences.main.tracks[0].clips[0].id = 'a'

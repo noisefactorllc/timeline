@@ -99,3 +99,27 @@ test('a project folder that cannot work as written says why when it opens', asyn
         'media "drums": media/drums.flac is missing from folder-test',
     ])
 })
+
+test('a project folder refuses url-only media and does not fetch it', async ({ page }) => {
+    await page.addInitScript(() => {
+        window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('folder-test', { create: true })
+    })
+    await boot(page)
+    const requests = []
+    page.on('request', req => {
+        if (req.url().includes('folder-url-probe')) requests.push(req.url())
+    })
+    const urlOnly = folderProject('Storm')
+    urlOnly.media.drums = { url: 'media/refinery-drums.flac?folder-url-probe' }
+    await page.evaluate(async () => {
+        await (await navigator.storage.getDirectory()).removeEntry('folder-test', { recursive: true }).catch(() => {})
+    })
+    await writeProjectJson(page, urlOnly)
+    await page.evaluate(() => window.__timeline.actions.openFolder())
+    await expect(page.locator('.tl-clip', { hasText: 'Storm' })).toBeVisible()
+    await expect(page.getByText(/Opened the folder folder-test, with 1 problem\. media "drums": needs a "path" to a file in the project folder/)).toBeVisible()
+    const report = await page.evaluate(() => window.__timeline.check())
+    expect(report.ok).toBe(false)
+    expect(report.errors.some(e => e.where === 'media "drums"' && e.message === 'needs a "path" to a file in the project folder')).toBe(true)
+    expect(requests).toEqual([])
+})
