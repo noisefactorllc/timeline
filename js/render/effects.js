@@ -4,8 +4,8 @@
  * effects in. They register with the engine once per page under the user
  * namespace, so a program reaches one with `search user` and then
  * `.effectName()`. Definitions are JSON data and no JavaScript from a
- * project runs (definition.js is refused); project-supplied GLSL/WGSL shader
- * code is compiled and run by the renderer.
+ * project runs (a definition.js is never loaded); project-supplied GLSL/WGSL
+ * shader code is compiled and run by the renderer.
  *
  * A project keeps an effect inline, { definition, shaders }, or, in a
  * project folder, as files: { path: 'effects/name' } holding
