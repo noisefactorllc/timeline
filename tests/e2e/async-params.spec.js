@@ -3,9 +3,10 @@ import { boot } from './helpers.js'
 
 // A compiled DSL argument must reach an async effect's init through the app's
 // first render. The fibers overlay traces its worms inside asyncInit from
-// context.params, so two programs identical but for the compiled seed must
-// draw different first frames. Before the engine delivered compiled pass
-// uniforms on compile, both drew from the effect's default seed instead.
+// context.params, so programs identical but for the compiled seed must draw
+// different first frames. Before the engine delivered compiled pass uniforms
+// on compile, asyncInit received no params and the overlay drew from the
+// effect's default seed instead.
 
 const FIBERS = seed => `search synth, filter
 
@@ -16,8 +17,8 @@ solid(color: #404040)
 render(o0)`
 
 // Fraction of pixels that leave the solid base colour by more than 16 on any
-// channel: visible worm strands push this well above zero, a blank overlay
-// keeps it near zero.
+// channel: visible worm strands push this well above the test threshold, and
+// a blank overlay stays below it.
 const deviatingFraction = pixels => {
     let deviating = 0
     for (let i = 0; i < pixels.length; i += 4) {
@@ -27,7 +28,7 @@ const deviatingFraction = pixels => {
     return deviating / (pixels.length / 4)
 }
 
-// Mean absolute difference over every RGB channel of two same-size frames.
+// Mean absolute difference over every RGB channel of same-size frames.
 const meanAbsDiff = (a, b) => {
     let sum = 0
     for (let i = 0; i < a.length; i += 4) {
