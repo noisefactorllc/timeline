@@ -51,3 +51,14 @@ test('project media without path fails both the schema and normalization, even w
     assert.match(problems[0].message, /needs a "path"/)
     assert.equal('url' in project.media.picture, false)
 })
+
+test('custom effects contract states that project shaders run while project JavaScript does not', async () => {
+    const schema = JSON.parse(await readFile(new URL('../../schema/project.schema.json', import.meta.url), 'utf8'))
+    const description = schema.properties.effects.description
+    assert.doesNotMatch(description, /no code from a project runs/i)
+    assert.match(description, /no JavaScript from a project runs/i)
+    assert.match(description, /GLSL\/WGSL shader code/i)
+    const llmsFull = await readFile(LLMS_FULL_PATH, 'utf8')
+    assert.doesNotMatch(llmsFull, /no code from a project runs/i)
+    assert.ok(llmsFull.includes(description))
+})
