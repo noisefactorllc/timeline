@@ -14,9 +14,9 @@ import {
     CanvasRenderer, CDN_BASE, extractEffectNamesFromDsl,
 } from '../noisemaker/bundle.js'
 
-function stripComments(dsl) {
-    return dsl.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '')
-}
+// The engine's extractEffectNamesFromDsl reads the DSL with its language
+// lexer, so comments and string literals already follow the language rules;
+// a regex pre-pass would corrupt a string that holds // or /*.
 
 function errorMessage(err) {
     if (!err) return 'Compile failed'
@@ -88,7 +88,7 @@ export class ProgramRenderer {
         this.error = null
         try {
             await this._init()
-            const ids = extractEffectNamesFromDsl(stripComments(dsl), this._renderer.manifest || {})
+            const ids = extractEffectNamesFromDsl(dsl, this._renderer.manifest || {})
                 .map(e => e.effectId)
             if (ids.length) await this._renderer.loadEffects(ids)
             await this._renderer.compile(dsl)

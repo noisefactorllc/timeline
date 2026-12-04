@@ -25,6 +25,9 @@ const MAP = [
     ['tests/e2e/helpers.js', ALL],
     // The entrypoint itself: a fast selector spec proves it still selects.
     ['scripts/e2e-tests.mjs', ['tests/e2e/entrypoint.spec.js']],
+    // ProgramRenderer.load() extracts a program's effect names and compiles;
+    // dsl-strings drives that through the real engine.
+    ['js/render/programRenderer.js', ['tests/e2e/dsl-strings.spec.js']],
 ]
 
 const changed = (process.env.NM_CHANGED_FILES || '').split('\n').map(s => s.trim()).filter(Boolean)
