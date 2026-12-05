@@ -190,6 +190,24 @@ test('render fails and writes no file for a range outside the sequence', async (
     }
 })
 
+const RENDER_PROGRESS_LINE = /^(?:prepare|Checking the encoders|Mixing the audio|Preparing the renderers|(?:warming up|rendering) \d+ of \d+ frames|finishing the file)  \(\d+ s\)$/
+const STACK_LINE = /(?:^\s*at\s+|https?:\/\/|file:\/\/|^\w*Error:)/
+
+function expectPageFailure(plain, json, command, message, call) {
+    expect(plain.status, call).toBe(1)
+    const lines = plain.stderr.trim().split('\n')
+    expect(lines.at(-1), call).toBe(message)
+    for (const line of lines) expect(line, call).not.toMatch(STACK_LINE)
+    if (command === 'snapshot') expect(lines, call).toEqual([message])
+    else {
+        for (const line of lines.slice(0, -1)) expect(line, call).toMatch(RENDER_PROGRESS_LINE)
+    }
+    expect(json.status, `${call} --json`).toBe(1)
+    expect(json.stderr.trim(), `${call} --json`).toBe('')
+    expect(JSON.parse(json.stdout), `${call} --json`).toEqual({ ok: false, error: { message } })
+    return lines
+}
+
 test('a failure in the page prints its one-line message without stack lines', async ({ baseURL }) => {
     const dir = mkdtempSync(join(tmpdir(), 'timeline-cli-message-'))
     try {
@@ -204,13 +222,158 @@ test('a failure in the page prints its one-line message without stack lines', as
         ]) {
             const call = args.filter(a => a !== dir).join(' ')
             const plain = await run([...args, '--url', url])
-            expect(plain.status, call).toBe(1)
-            expect(plain.stderr.trim(), call).toBe(message)
             const json = await run([...args, '--url', url, '--json'])
-            expect(json.status, `${call} --json`).toBe(1)
-            expect(JSON.parse(json.stdout), `${call} --json`).toEqual({ ok: false, error: { message } })
+            expectPageFailure(plain, json, args[0], message, call)
         }
     } finally {
+        rmSync(dir, { recursive: true, force: true })
+    }
+})
+
+test('a delayed render error keeps the message as the final stderr line and --json stderr empty', async ({ baseURL }) => {
+    const dir = mkdtempSync(join(tmpdir(), 'timeline-cli-delayed-error-'))
+    try {
+        writeFileSync(join(dir, 'project.json'), JSON.stringify({
+            sequences: { main: { duration: 8, post: { enabled: false }, tracks: [{ clips: [{ start: 0, duration: 8, dsl: GOOD }] }] } },
+        }))
+        const preload = join(dir, 'delay-error-retrieval.mjs')
+        writeFileSync(preload, `
+            const NativeWebSocket = globalThis.WebSocket
+            globalThis.WebSocket = class DelayedErrorWebSocket extends NativeWebSocket {
+                constructor(...args) {
+                    super(...args)
+                    this._delayed = new Set()
+                    this._progressIds = new Set()
+                    this._sawPrepare = false
+                    this._pendingDeliveries = []
+                }
+                send(data) {
+                    const msg = JSON.parse(data)
+                    if (msg.method === 'Runtime.callFunctionOn') this._delayed.add(msg.id)
+                    else if (msg.method === 'Runtime.evaluate' && String(msg.params?.expression || '').includes('renderState')) {
+                        this._progressIds.add(msg.id)
+                    }
+                    return super.send(data)
+                }
+                addEventListener(type, listener, options) {
+                    if (type !== 'message') return super.addEventListener(type, listener, options)
+                    return super.addEventListener(type, event => {
+                        const msg = JSON.parse(event.data)
+                        if (msg.id && this._progressIds.has(msg.id)) {
+                            this._progressIds.delete(msg.id)
+                            listener(event)
+                            if (msg.result?.result?.value?.phase === 'prepare') {
+                                this._sawPrepare = true
+                                while (this._pendingDeliveries.length) this._pendingDeliveries.shift()()
+                            }
+                            return
+                        }
+                        if (msg.id && this._delayed.has(msg.id)) {
+                            this._delayed.delete(msg.id)
+                            setTimeout(() => {
+                                if (this._sawPrepare) listener(event)
+                                else {
+                                    let done = false
+                                    const deliver = () => {
+                                        if (done) return
+                                        done = true
+                                        listener(event)
+                                    }
+                                    this._pendingDeliveries.push(deliver)
+                                    setTimeout(deliver, 4000)
+                                }
+                            }, 3500)
+                            return
+                        }
+                        listener(event)
+                    }, options)
+                }
+            }
+        `)
+        const url = `${baseURL}/`
+        const args = ['render', dir, '--sequence', 'nope', '--url', url]
+        const message = 'There is no sequence "nope"'
+        const plain = await run(args, preload)
+        const json = await run([...args, '--json'], preload)
+        const lines = expectPageFailure(plain, json, 'render', message, 'render --sequence nope (3.5 s delay)')
+        expect(lines.length).toBeGreaterThanOrEqual(2)
+        expect(lines[0]).toMatch(/^prepare  \(\d+ s\)$/)
+    } finally {
+        rmSync(dir, { recursive: true, force: true })
+    }
+})
+
+test('an in-flight render progress poll cannot write after the render settles', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'timeline-cli-settled-ticker-'))
+    const server = createServer((_request, response) => {
+        response.setHeader('Content-Type', 'text/html')
+        response.end(`<script>
+            window.__timeline = {
+                ready: true,
+                renderState: {},
+                render() {
+                    this.renderState = { phase: 'prepare', done: 0, total: 0 }
+                    return new Promise((_, reject) => setTimeout(() => reject(new Error('late render failure')), 2600))
+                },
+            }
+        </script>`)
+    })
+    try {
+        writeFileSync(join(dir, 'project.json'), '{}')
+        await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+        const url = `http://127.0.0.1:${server.address().port}/`
+        const marker = join(dir, 'delivered-after-settle')
+        const preload = join(dir, 'delay-render-state.mjs')
+        writeFileSync(preload, `
+            import { writeFileSync } from 'node:fs'
+            const NativeWebSocket = globalThis.WebSocket
+            globalThis.WebSocket = class DelayedProgressWebSocket extends NativeWebSocket {
+                constructor(...args) {
+                    super(...args)
+                    this._progressIds = new Set()
+                    this._closeIds = new Set()
+                    this._heldProgress = null
+                }
+                send(data) {
+                    const msg = JSON.parse(data)
+                    if (msg.method === 'Runtime.evaluate' && String(msg.params?.expression || '').includes('renderState')) {
+                        this._progressIds.add(msg.id)
+                    } else if (msg.method === 'Browser.close') {
+                        this._closeIds.add(msg.id)
+                    }
+                    return super.send(data)
+                }
+                addEventListener(type, listener, options) {
+                    if (type !== 'message') return super.addEventListener(type, listener, options)
+                    return super.addEventListener(type, event => {
+                        const msg = JSON.parse(event.data)
+                        if (msg.id && this._progressIds.has(msg.id)) {
+                            this._progressIds.delete(msg.id)
+                            this._heldProgress = () => listener(event)
+                            return
+                        }
+                        if (msg.id && this._closeIds.has(msg.id)) {
+                            this._closeIds.delete(msg.id)
+                            if (this._heldProgress) {
+                                const deliver = this._heldProgress
+                                this._heldProgress = null
+                                deliver()
+                                writeFileSync(${JSON.stringify(marker)}, 'delivered')
+                                setTimeout(() => listener(event), 20)
+                                return
+                            }
+                        }
+                        listener(event)
+                    }, options)
+                }
+            }
+        `)
+        const plain = await run(['render', dir, '--url', url], preload)
+        expect(existsSync(marker), 'in-flight progress reply was not delivered after render settlement').toBe(true)
+        expect(plain.status, plain.stderr).toBe(1)
+        expect(plain.stderr.trim()).toBe('late render failure')
+    } finally {
+        await new Promise(resolve => server.close(resolve))
         rmSync(dir, { recursive: true, force: true })
     }
 })

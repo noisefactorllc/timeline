@@ -354,9 +354,12 @@ async function render(opts) {
         })
         const started = Date.now()
         let last = ''
+        let stopped = false
         const ticker = setInterval(async () => {
+            if (stopped) return
             try {
                 const s = await evaluate('({ ...window.__timeline.renderState })')
+                if (stopped) return
                 const line = s.phase === 'render' || s.phase === 'preroll'
                     ? `${s.phase === 'preroll' ? 'warming up' : 'rendering'} ${s.done} of ${s.total} frames`
                     : s.phase === 'finalize' ? 'finishing the file' : s.message || s.phase || ''
@@ -368,6 +371,7 @@ async function render(opts) {
         try {
             info = await evaluate(`window.__timeline.render(${options})`)
         } finally {
+            stopped = true
             clearInterval(ticker)
         }
         const slug = info.sequence.replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-|-$/g, '') || 'sequence'
