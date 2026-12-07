@@ -89,7 +89,7 @@ The full format, with every field, default and rule, is the JSON schema at `<bas
   - Curated programs: https://visualize.noisedeck.app/data/programs.json, where each entry has a `title`, `tags` and its `dsl`.
   - Every effect: https://shaders.noisedeck.app/1/effects/manifest.json, keyed `namespace/name`. It has no parameters.
   - An effect's parameters, with types, defaults and ranges: `https://raw.githubusercontent.com/noisefactorllc/noisemaker/v<version>/shaders/effects/<namespace>/<name>/help.md`, where `<version>` is the `version` in https://shaders.noisedeck.app/1/deployment-meta.json, the engine that the apps run, such as `.../v1.0.309/shaders/effects/synth/noise/help.md`. `check` names any argument that the effect does not take.
-  - The language: https://docs.noisemaker.app/shaders/language/ and https://noisemaker.app/llms-full.txt.
+  - The language: https://docs.noisemaker.graphics/shaders/language/ and https://noisemaker.graphics/llms-full.txt.
 - **Sound:** put `audio(band: audioBand.low, min: 0.2, max: 0.8)` where a number goes.
   - Bands are `low`, `mid`, `high` and `vol`.
   - `min` and `max` are fractions of the parameter's range.
@@ -136,7 +136,7 @@ effects/flipTone/glsl/flip.glsl
 - **The shader:** in `glsl/flip.glsl` (GLSL ES 3.0), declare `uniform sampler2D inputTex;` and one uniform per global, write to `out vec4 fragColor;`, and find the pixel with `gl_FragCoord.xy / vec2(textureSize(inputTex, 0))`.
 - **Registering:** list the effect in `project.json` as `"effects": { "flipTone": { "path": "effects/flipTone" } }`.
 - **Calling:** add `user` to a program's search line, then call it, as in `search synth, filter, user` and then `.flipTone(amount: 0.5)`.
-- **The format:** Timeline loads only `definition.json` with its shader files, never a `definition.js`. See "Registering Portable Effect Packages" at https://docs.noisemaker.app/shaders/integration/ and "Portable effect authoring" in https://noisemaker.app/llms-full.txt.
+- **The format:** Timeline loads only `definition.json` with its shader files, never a `definition.js`. See "Registering Portable Effect Packages" at https://docs.noisemaker.graphics/shaders/integration/ and "Portable effect authoring" in https://noisemaker.graphics/llms-full.txt.
 - **Iterating:** `check` and `snapshot` start fresh every time, so iterate with them. Timeline registers effects when it opens a project, so after you change an effect's files, the person reloads the page to see the new version.
 
 ## Before saying it is done
