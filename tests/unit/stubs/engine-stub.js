@@ -19,6 +19,10 @@ export class CanvasRenderer {
         this.manifest = { 'test-effect': {} }
         this.pipeline = null
         this.mediaSteps = []
+        this.uploads = []
+        this.stepValues = []
+        // The engine refuses some sources and reports zero dimensions.
+        this.uploadResult = null
         this.canvas = {
             width: 0,
             height: 0,
@@ -54,9 +58,16 @@ export class CanvasRenderer {
         return this.mediaSteps
     }
 
-    updateTextureFromSource() {}
+    /** Uploads a step's media source, returning the texture's real size. */
+    updateTextureFromSource(texId, source, options) {
+        this.uploads.push({ texId, source, options })
+        if (this.uploadResult) return this.uploadResult
+        return { width: source?.width ?? 0, height: source?.height ?? 0 }
+    }
 
-    applyStepParameterValues() {}
+    applyStepParameterValues(stepParameterValues) {
+        this.stepValues.push(stepParameterValues)
+    }
 
     syncTime(phase) {
         this.syncedPhase = phase

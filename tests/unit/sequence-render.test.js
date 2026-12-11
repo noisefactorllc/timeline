@@ -159,6 +159,36 @@ test('the preview tick draws a settled scene frame and marks a dropped frame dir
     assert.deepEqual(droppedCalls, ['dropped'], 'a dropped frame redraws on the next tick and draws nothing')
 })
 
+test('a media step publishes the engine-reported texture size, and none for a refused upload', async () => {
+    const pr = new ProgramRenderer({ width: 64, height: 36 })
+    const engine = created[created.length - 1]
+    engine.mediaSteps = [{ textureId: 'imageTex_step_0', stepIndex: 0, uniform: 'imageTex', effect: 'synth/media' }]
+    assert.equal((await pr.load('search synth\nmedia().out(o0)')).success, true)
+
+    // The engine returns the uploaded texture's real size. It need not equal
+    // the source's own width and height: a video element reports its
+    // layout width, not its videoWidth.
+    const src = { width: 64, height: 36 }
+    engine.uploadResult = { width: 32, height: 18 }
+    pr.setInputs([src])
+    assert.deepEqual(engine.stepValues, [{ step_0: { imageSize: [32, 18] } }], 'the returned size is published')
+    assert.deepEqual(engine.uploads[0].options, { flipY: false })
+
+    // A refused source (zero dimensions) writes no texture, so a size must
+    // not be published for it; the texture keeps the size already published.
+    engine.uploadResult = { width: 0, height: 0 }
+    pr.setInputs([{ width: 0, height: 0 }])
+    assert.equal(engine.stepValues.length, 1, 'a refused upload publishes no imageSize')
+
+    engine.uploadResult = { width: 32, height: 18 }
+    pr.setInputs([src])
+    assert.equal(engine.stepValues.length, 1, 'an unchanged texture size is not republished')
+
+    engine.uploadResult = { width: 48, height: 27 }
+    pr.setInputs([src])
+    assert.deepEqual(engine.stepValues[1], { step_0: { imageSize: [48, 27] } }, 'a new texture size is published')
+})
+
 test('preview drops a frame while another preview frame is in flight', async () => {
     draws.length = 0
     const pool = new RendererPool({ capacity: 4, width: 320, height: 180 })

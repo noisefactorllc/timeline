@@ -136,17 +136,24 @@ export class ProgramRenderer {
             const step = this.mediaSteps[i]
             const src = sources[i] || sources[sources.length - 1]
             if (!src) continue
+            let size
             try {
-                this._renderer.updateTextureFromSource(step.textureId, src, { flipY: false })
-                const w = src.width
-                const h = src.height
-                const size = this._sizes[i]
-                if (!size || size[0] !== w || size[1] !== h) {
-                    this._renderer.applyStepParameterValues?.({ [`step_${step.stepIndex}`]: { imageSize: [w, h] } })
-                    this._sizes[i] = [w, h]
-                }
+                // The engine reports the texture's real size, which is not
+                // always the source element's width and height (a video
+                // element reports its layout size, not its videoWidth), and
+                // refuses a source it cannot upload with zero dimensions. No
+                // texture is written in that case, so the size published for
+                // the step must stay the one the texture already has.
+                size = this._renderer.updateTextureFromSource(step.textureId, src, { flipY: false })
             } catch {
                 // A recompile is in flight; the next frame uploads again.
+                continue
+            }
+            if (!size || !size.width || !size.height) continue
+            const previous = this._sizes[i]
+            if (!previous || previous[0] !== size.width || previous[1] !== size.height) {
+                this._renderer.applyStepParameterValues?.({ [`step_${step.stepIndex}`]: { imageSize: [size.width, size.height] } })
+                this._sizes[i] = [size.width, size.height]
             }
         }
     }
