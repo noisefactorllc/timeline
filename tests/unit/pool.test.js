@@ -143,8 +143,34 @@ test('a compile that failed once is asked again with no new frame, so a transien
     assert.equal(pool.errorFor(dsl), null, 'the stale error must be cleared once the compile passes')
 })
 
-// The retry must not displace a program asked for while it was pending: the
-// edited program has to be what compiles and draws.
+// A replacement program can fail while an earlier one still draws. The layer
+// keeps its prior frame, and the failed replacement must still be asked again.
+test('a replacement that fails keeps the prior program drawing and is asked again', async () => {
+    const pool = new RendererPool({ capacity: 2, width: 16, height: 9 })
+    pool.beginFrame()
+    const first = 'dsl clip'
+    const entry = pool.acquire('clip', first)
+    await idle(pool)
+    assert.equal(entry.compiled, first)
+
+    const replacement = 'dsl clip fail once'
+    pool.beginFrame()
+    pool.acquire('clip', replacement)
+    await idle(pool)
+    assert.equal(pool.errorFor(replacement), 'shader compile failed')
+    assert.equal(entry.compiled, first, 'the prior program must keep drawing')
+    assert.ok(pool.isReady(entry), 'the layer must not go missing')
+
+    let settled = false
+    for (let i = 0; i < 100 && !settled; i++) {
+        await new Promise(r => setTimeout(r, 20))
+        await idle(pool)
+        settled = entry.compiled === replacement
+    }
+    assert.ok(settled, 'the failed replacement was never compiled again')
+    assert.equal(pool.errorFor(replacement), null)
+})
+
 test('a program requested during a retry window is the one that compiles', async () => {
     const pool = new RendererPool({ capacity: 4, width: 16, height: 9 })
     pool.beginFrame()

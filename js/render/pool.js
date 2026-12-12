@@ -93,10 +93,9 @@ export class RendererPool {
      * begins. The delay doubles to a ceiling: a program with a real error is
      * not recompiled in a tight loop.
      */
-    _retryLater(entry) {
+    _retryLater(entry, dsl) {
         const delay = entry.retryDelay || FIRST_RETRY_MS
         entry.retryDelay = Math.min(delay * 2, MAX_RETRY_MS)
-        const dsl = entry.failed
         setTimeout(() => {
             if (this.entries.get(entry.key) !== entry || entry.failed !== dsl) return
             // A newer program was asked for while the retry was pending: that
@@ -151,8 +150,8 @@ export class RendererPool {
                 this.dslErrors.delete(dsl)
             } else {
                 this.dslErrors.set(dsl, result.error)
-                if (entry.compiled === null) entry.failed = dsl
-                this._retryLater(entry)
+                entry.failed = dsl
+                this._retryLater(entry, dsl)
             }
             if (entry.wanted === dsl) {
                 entry._resolve?.()
