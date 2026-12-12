@@ -42,3 +42,29 @@ test('a program clip whose string holds // plays and renders', async ({ page }) 
     expect(stats.max - stats.min).toBeGreaterThan(40)
     expect(errors).toEqual([])
 })
+
+test('a settled frame is the drawn frame, not just the compiled one', async ({ page }) => {
+    await boot(page, { demo: false })
+    await page.evaluate(dsl => {
+        const tl = window.__timeline
+        tl.store.edit('plain', s => { s.post.enabled = false })
+        tl.store.edit('program', s => {
+            const track = tl.edits.addTrack(s, 'visual')
+            tl.edits.insertClip(track, tl.model.createProgramClip({ start: 0, duration: 4, dsl }))
+        })
+    }, DSL)
+    // Compile the clip and draw frame 0 first, so nothing is compiling and
+    // nothing is missing when the playhead moves.
+    await settleAt(page, 0)
+    // An export owns the renderers, so the preview loop holds the frame it
+    // last drew: the pool is idle, nothing is reported missing, yet the
+    // monitor does not hold the frame at the new playhead.
+    await page.evaluate(() => { window.__timeline.renderer.exporting = true })
+    await page.evaluate(t => window.__timeline.actions.seek(t), 1)
+    expect(await page.evaluate(() => window.__timeline.previewStale)).toBe(true)
+    await page.evaluate(() => { setTimeout(() => { window.__timeline.renderer.exporting = false }, 500) })
+    await settleAt(page, 1)
+    expect(await page.evaluate(() => window.__timeline.previewStale)).toBe(false)
+    const stats = await monitorStats(page)
+    expect(stats.max - stats.min).toBeGreaterThan(40)
+})

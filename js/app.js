@@ -1423,6 +1423,17 @@ window.__timeline = {
     thumbs,
     model,
     edits,
+    // True until the preview has presented the frame for the current playhead.
+    // Waiters use it so a settled frame is a drawn frame and not just a
+    // compiled one: the frame loop draws on the next animation frame, so the
+    // pool and the compile state alone can be ready while the monitor still
+    // holds an older frame.
+    get previewStale() {
+        const seq = store.seq
+        if (!seq) return true
+        const f = Math.min(frameAt(store.playhead, seq.fps), Math.max(0, Math.round(seq.duration * seq.fps) - 1))
+        return lastFrame !== f
+    },
     exportSequence: (settings) => exportSequence({
         seq: store.seq, project: store.project, renderer, pool, audio, settings,
     }),

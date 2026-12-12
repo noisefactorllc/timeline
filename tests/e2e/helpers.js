@@ -21,10 +21,14 @@ export async function boot(page, { pauseThumbnails = true, demo = true } = {}) {
 /** Seek and wait until every layer of the frame has compiled and drawn. */
 export async function settleAt(page, t) {
     await page.evaluate(t => window.__timeline.actions.seek(t), t)
+    // The frame loop renders on an animation frame, so the pool can be idle
+    // and the compile state clean while the monitor still holds an older
+    // frame. `previewStale` turns false only once the frame for this playhead
+    // has been presented, which is what a caller reads the monitor for.
     await page.waitForFunction(() => {
         const tl = window.__timeline
         const busy = [...tl.pool.entries.values()].some(e => e.job)
-        return !busy && tl.renderer.lastMissing === 0
+        return !busy && tl.renderer.lastMissing === 0 && !tl.previewStale
     }, null, { timeout: 180_000 })
     // Two animation frames so the settled frame reaches the monitor.
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
