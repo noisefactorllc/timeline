@@ -53,12 +53,7 @@ test('a settled frame is the drawn frame, not just the compiled one', async ({ p
             tl.edits.insertClip(track, tl.model.createProgramClip({ start: 0, duration: 4, dsl }))
         })
     }, DSL)
-    // Compile the clip and draw frame 0 first, so nothing is compiling and
-    // nothing is missing when the playhead moves.
     await settleAt(page, 0)
-    // An export owns the renderers, so the preview loop holds the frame it
-    // last drew: the pool is idle, nothing is reported missing, yet the
-    // monitor does not hold the frame at the new playhead.
     await page.evaluate(() => { window.__timeline.renderer.exporting = true })
     await page.evaluate(t => window.__timeline.actions.seek(t), 1)
     expect(await page.evaluate(() => window.__timeline.previewStale)).toBe(true)
