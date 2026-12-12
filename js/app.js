@@ -70,6 +70,7 @@ const thumbs = new Thumbnails({ AudioState: engine.AudioState })
 
 let dirty = true
 let lastFrame = -1
+let drawing = false
 let lastSeqId = null
 let clipboard = null
 // A project folder from an earlier visit that File, Reopen last folder can open.
@@ -1312,12 +1313,13 @@ function frame(now) {
     if (f !== lastFrame || dirty) {
         const seek = !store.playing || f !== lastFrame + 1
         dirty = false
+        drawing = true
         presentPreviewFrame(renderer.renderFrame(seq, f / seq.fps, { seek }), {
             draw: canvas => monitor.draw(canvas),
             onDrawn: () => { lastFrame = f },
             setCompiling: compiling => monitor.setCompiling(compiling),
             onDropped: () => { dirty = true },
-        })
+        }).finally(() => { drawing = false })
     }
     monitor.updateMeters(audio.state)
     if (now - lastPrefetch > 300) {
@@ -1427,10 +1429,7 @@ window.__timeline = {
         const seq = store.seq
         if (!seq) return true
         const f = Math.min(frameAt(store.playhead, seq.fps), Math.max(0, Math.round(seq.duration * seq.fps) - 1))
-        // A pending redraw is stale even at the same frame index: an edit, a
-        // compiled program or a resize marks the preview dirty, and an export
-        // holds the loop, so the monitor can still show the frame before it.
-        return dirty || lastFrame !== f
+        return drawing || dirty || lastFrame !== f
     },
     exportSequence: (settings) => exportSequence({
         seq: store.seq, project: store.project, renderer, pool, audio, settings,

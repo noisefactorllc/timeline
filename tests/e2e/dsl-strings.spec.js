@@ -43,22 +43,6 @@ test('a program clip whose string holds // plays and renders', async ({ page }) 
     expect(errors).toEqual([])
 })
 
-test('a same-frame edit reads as stale while an export holds the preview', async ({ page }) => {
-    await boot(page)
-    await settleAt(page, 0)
-    const before = await monitorStats(page)
-    // An export owns the renderers, so the loop cannot draw the edited frame.
-    await page.evaluate(() => { window.__timeline.renderer.exporting = true })
-    await page.evaluate(() => {
-        window.__timeline.store.edit('plain', s => { s.post.enabled = false })
-    })
-    expect(await page.evaluate(() => window.__timeline.previewStale)).toBe(true)
-    await page.evaluate(() => { window.__timeline.renderer.exporting = false })
-    await page.waitForFunction(() => window.__timeline.previewStale === false, null, { timeout: 120_000 })
-    const after = await monitorStats(page)
-    expect(Math.abs(after.mean - before.mean) + Math.abs(after.max - before.max), 'the drawn frame follows the edit').toBeGreaterThan(1)
-})
-
 test('a settled frame is the drawn frame, not just the compiled one', async ({ page }) => {
     await boot(page, { demo: false })
     await page.evaluate(dsl => {
@@ -76,6 +60,27 @@ test('a settled frame is the drawn frame, not just the compiled one', async ({ p
     await page.evaluate(() => { setTimeout(() => { window.__timeline.renderer.exporting = false }, 500) })
     await settleAt(page, 1)
     expect(await page.evaluate(() => window.__timeline.previewStale)).toBe(false)
+    await page.evaluate(() => {
+        const tl = window.__timeline
+        window.__realRenderFrame = tl.renderer.renderFrame.bind(tl.renderer)
+        tl.renderer.renderFrame = (...args) => new Promise(resolve => {
+            window.__releaseFrame = () => window.__realRenderFrame(...args).then(resolve)
+        })
+    })
+    await page.evaluate(() => { window.__timeline.store.edit('plain', s => { s.post.enabled = true }) })
+    await page.waitForFunction(() => typeof window.__releaseFrame === 'function', null, { timeout: 60_000 })
+    expect(await page.evaluate(() => window.__timeline.previewStale)).toBe(true)
+    await page.evaluate(() => { window.__releaseFrame() })
+    await page.waitForFunction(() => window.__timeline.previewStale === false, null, { timeout: 120_000 })
+    await page.evaluate(() => { window.__timeline.renderer.renderFrame = window.__realRenderFrame })
+    const before = await monitorStats(page)
+    await page.evaluate(() => { window.__timeline.renderer.exporting = true })
+    await page.evaluate(() => { window.__timeline.store.edit('plain', s => { s.post.enabled = false }) })
+    expect(await page.evaluate(() => window.__timeline.previewStale)).toBe(true)
+    await page.evaluate(() => { window.__timeline.renderer.exporting = false })
+    await page.waitForFunction(() => window.__timeline.previewStale === false, null, { timeout: 120_000 })
+    const after = await monitorStats(page)
+    expect(Math.abs(after.mean - before.mean) + Math.abs(after.max - before.max)).toBeGreaterThan(1)
     const stats = await monitorStats(page)
     expect(stats.max - stats.min).toBeGreaterThan(40)
 })
