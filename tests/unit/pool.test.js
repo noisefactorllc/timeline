@@ -7,7 +7,15 @@ import { registerHooks } from 'node:module'
 const STUB = `export class ProgramRenderer {
     constructor() { this.status = 'idle'; this.dsl = null }
     get ready() { return this.status === 'ready' }
-    async load(dsl) { await new Promise(r => setTimeout(r, 1)); this.dsl = dsl; this.status = 'ready'; return { success: true } }
+    async load(dsl) {
+        await new Promise(r => setTimeout(r, 1))
+        if (dsl.includes('hold')) await new Promise(r => { this.release = r })
+        if (dsl.includes('fail once') && !this.retried) {
+            this.retried = true
+            return { success: false, error: 'shader compile failed' }
+        }
+        this.dsl = dsl; this.status = 'ready'; return { success: true }
+    }
     resetState() {}
     resize() {}
     async dispose() { this.status = 'disposed' }
@@ -107,4 +115,54 @@ test('an exact frame gets a renderer past the capacity instead of losing a layer
     pool.beginFrame()
     assert.ok(pool.acquire('next', 'dsl next', { grow: true }))
     assert.equal(pool.entries.size, 4)
+})
+
+// A compile can fail for a reason that later passes: a lost context, a shader
+// the GPU refused once, a fetch that failed. Caching that failure as final
+// leaves the layer missing for the rest of the session, and a frame that needs
+// it never settles. The retry must not depend on a new frame beginning: a
+// paused timeline begins none.
+test('a compile that failed once is asked again with no new frame, so a transient failure heals', async () => {
+    const pool = new RendererPool({ capacity: 2, width: 16, height: 9 })
+    pool.beginFrame()
+    const dsl = 'dsl clip fail once'
+    const entry = pool.acquire('clip', dsl)
+    await idle(pool)
+    assert.equal(pool.isReady(entry), false, 'the failed compile must not count as ready')
+    assert.equal(pool.errorFor(dsl), 'shader compile failed')
+
+    // No beginFrame() from here: only the pool's own clock can ask again.
+    let ready = false
+    for (let i = 0; i < 100 && !ready; i++) {
+        await new Promise(r => setTimeout(r, 20))
+        await idle(pool)
+        ready = pool.isReady(entry)
+    }
+    assert.ok(ready, 'the program was never compiled again after one failure')
+    assert.equal(entry.compiled, dsl)
+    assert.equal(pool.errorFor(dsl), null, 'the stale error must be cleared once the compile passes')
+})
+
+// The retry must not displace a program asked for while it was pending: the
+// edited program has to be what compiles and draws.
+test('a program requested during a retry window is the one that compiles', async () => {
+    const pool = new RendererPool({ capacity: 4, width: 16, height: 9 })
+    pool.beginFrame()
+    const entry = pool.acquire('clip', 'dsl clip fail once')
+    await idle(pool)
+    assert.equal(pool.errorFor('dsl clip fail once'), 'shader compile failed')
+
+    // Hold the compile queue, so the edited program is still queued when the
+    // retry falls due.
+    pool.beginFrame()
+    const holder = pool.acquire('other', 'dsl hold')
+    await new Promise(r => setTimeout(r, 20))
+    const edited = 'dsl edited'
+    pool.acquire('clip', edited)
+    await new Promise(r => setTimeout(r, 600))
+
+    assert.equal(entry.wanted, edited, 'the retry replaced the requested program')
+    holder.renderer.release?.()
+    await idle(pool)
+    assert.equal(entry.compiled, edited, 'the edited program must be what compiles')
 })

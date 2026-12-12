@@ -12,6 +12,10 @@
 
 import { ProgramRenderer } from './programRenderer.js'
 
+/** Delay before asking again for a failed compile, doubling to a ceiling. */
+const FIRST_RETRY_MS = 400
+const MAX_RETRY_MS = 5000
+
 export class RendererPool {
     constructor({ capacity = 12, width, height, audioState }) {
         this.capacity = capacity
@@ -75,10 +79,32 @@ export class RendererPool {
         }
         entry.requestedFrame = this.frame
         if (entry.wanted !== dsl) {
+            if (entry.failed !== undefined && entry.failed !== dsl) entry.failed = undefined
             entry.wanted = dsl
             this._enqueue(entry, priority)
         }
         return entry
+    }
+
+    /**
+     * Ask again for a program whose compile failed, on a real-time clock, so a
+     * transient failure (a lost context, a shader the GPU refused once, a
+     * failed fetch) heals even while the timeline is paused and no frame
+     * begins. The delay doubles to a ceiling: a program with a real error is
+     * not recompiled in a tight loop.
+     */
+    _retryLater(entry) {
+        const delay = entry.retryDelay || FIRST_RETRY_MS
+        entry.retryDelay = Math.min(delay * 2, MAX_RETRY_MS)
+        const dsl = entry.failed
+        setTimeout(() => {
+            if (this.entries.get(entry.key) !== entry || entry.failed !== dsl) return
+            // A newer program was asked for while the retry was pending: that
+            // request is already queued, and this one is moot.
+            if (entry.wanted !== dsl) return
+            entry.failed = undefined
+            this._enqueue(entry, 1)
+        }, delay)
     }
 
     /** Ready to render the program it was asked for (or a previous one while recompiling). */
@@ -120,10 +146,13 @@ export class RendererPool {
             const result = await entry.renderer.load(dsl)
             if (result.success) {
                 entry.compiled = dsl
+                entry.failed = undefined
+                entry.retryDelay = undefined
                 this.dslErrors.delete(dsl)
             } else {
                 this.dslErrors.set(dsl, result.error)
                 if (entry.compiled === null) entry.failed = dsl
+                this._retryLater(entry)
             }
             if (entry.wanted === dsl) {
                 entry._resolve?.()
