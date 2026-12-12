@@ -60,20 +60,19 @@ let shardFileCount = null
 try {
     shardFileCount = Number(readFileSync('.nm-test-shards', 'utf8').trim())
 } catch { /* no shard file: nothing may be omitted, so the run stays unsharded */ }
+const shardArgs = []
 if (shardCount >= 2 && shardCount <= 8 && shardIndex !== undefined && shardFileCount === shardCount) {
     const index = Number(shardIndex)
     if (!Number.isInteger(index) || index < 0 || index >= shardCount) {
         throw new Error(`NM_SHARD_INDEX ${shardIndex} is outside the 0..${shardCount - 1} range`)
     }
-    const unsharded = [...files]
-    files = files.filter((_, i) => i % shardCount === index)
-    if (!files.length && unsharded.length) {
-        console.log('This shard runs no tests: every selected spec landed in the other shards.')
-        process.exit(0)
-    }
+    // Split by test, not by file: one spec can hold an hour of work, and a
+    // file slice would leave one shard over its bound and another idle.
+    // Playwright spreads the selected tests evenly and deterministically.
+    shardArgs.push(`--shard=${index + 1}/${shardCount}`)
 } else if (shardCount >= 2 && shardCount <= 8 && shardIndex !== undefined && shardFileCount !== null) {
     throw new Error(`NM_SHARD_COUNT ${shardCount} does not match .nm-test-shards (${shardFileCount})`)
 }
 
-const result = spawnSync('node', [CLI, 'test', ...files, ...process.argv.slice(2)], { stdio: 'inherit' })
+const result = spawnSync('node', [CLI, 'test', ...files, ...process.argv.slice(2), ...shardArgs], { stdio: 'inherit' })
 process.exit(result.status ?? 1)
