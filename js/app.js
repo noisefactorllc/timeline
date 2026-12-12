@@ -1319,7 +1319,11 @@ function frame(now) {
             onDrawn: () => { lastFrame = f },
             setCompiling: compiling => monitor.setCompiling(compiling),
             onDropped: () => { dirty = true },
-        }).finally(() => { drawing = false })
+        })
+            // A rejected frame never reaches the monitor, so the preview must
+            // stay stale: mark the frame dirty again and let the loop redraw.
+            .catch(() => { dirty = true })
+            .finally(() => { drawing = false })
     }
     monitor.updateMeters(audio.state)
     if (now - lastPrefetch > 300) {

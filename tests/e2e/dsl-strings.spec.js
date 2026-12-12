@@ -84,3 +84,31 @@ test('a settled frame is the drawn frame, not just the compiled one', async ({ p
     const stats = await monitorStats(page)
     expect(stats.max - stats.min).toBeGreaterThan(40)
 })
+
+test('a rejected redraw keeps the preview stale until a real frame draws', async ({ page }) => {
+    await boot(page, { demo: false })
+    await page.evaluate(dsl => {
+        const tl = window.__timeline
+        tl.store.edit('plain', s => { s.post.enabled = false })
+        tl.store.edit('program', s => {
+            const track = tl.edits.addTrack(s, 'visual')
+            tl.edits.insertClip(track, tl.model.createProgramClip({ start: 0, duration: 4, dsl }))
+        })
+    }, DSL)
+    await settleAt(page, 1)
+    // The next redraw rejects, as one does when a layer loses its WebGL context.
+    await page.evaluate(() => {
+        const tl = window.__timeline
+        window.__realRenderFrame = tl.renderer.renderFrame.bind(tl.renderer)
+        tl.renderer.renderFrame = (...args) => Promise.reject(new Error('the frame failed'))
+    })
+    await page.evaluate(() => { window.__timeline.store.edit('plain', s => { s.post.enabled = true }) })
+    // The rejection lands on the same frame index the monitor already shows.
+    // The preview must stay stale: the monitor still holds the old image.
+    await page.waitForTimeout(1000)
+    expect(await page.evaluate(() => window.__timeline.previewStale)).toBe(true)
+    await page.evaluate(() => { window.__timeline.renderer.renderFrame = window.__realRenderFrame })
+    await page.waitForFunction(() => window.__timeline.previewStale === false, null, { timeout: 120_000 })
+    const stats = await monitorStats(page)
+    expect(stats.max - stats.min).toBeGreaterThan(40)
+})
