@@ -47,16 +47,24 @@ const PROGRAMS_FROM_APPS = `
 ## Programs from the person's other apps
 
 A clip's \`dsl\` is a Noisemaker program, the same language that Noisedeck,
-Polymorphic, Visualize, HD4, Foundry and Shade run. When the person has one of
+Polymorphic, Visualize, HD4 and Foundry run. When the person has one of
 those apps online, the Seance agent tool reads and writes its program
-(https://noisedeck.app/llms-full.txt explains how to get it and join):
+(https://noisedeck.app/llms-full.txt explains how to get it and join).
+Use the session names from \`node seance-agent.mjs status\` in place of the examples:
 
 - Use a program from the app in a clip: \`node seance-agent.mjs program noisedeck\`,
-  then put the text in the clip's \`dsl\`.
-- Send a clip's program to the app: \`node seance-agent.mjs set polymorphic clip.dsl\`.
+  then put the text in the clip's \`dsl\`. Select the document explicitly for
+  Visualize (\`--doc deck:B\`) or HD4 (\`--doc channel:2\`).
+- To send a clip's DSL to Polymorphic, read the destination first. Save just
+  the program text in \`clip.dsl\` and run \`node seance-agent.mjs validate polymorphic clip.dsl\`.
+  Only run \`node seance-agent.mjs set polymorphic clip.dsl\` if
+  \`result.envelope.result.valid\` is true and the destination is unchanged.
 - An image the program names as \`image:<sha256>\`:
-  \`node seance-agent.mjs image-get noisedeck <sha256> --out media/name\` saves it
-  into the folder; refer to it in Timeline by its \`path\` in \`media\`.
+  from the project folder, run \`node seance-agent.mjs image-get noisedeck HASH --out media/name\`
+  with its hash and an unused filename. The tool adds the extension. Use the saved
+  file's project-relative path in \`media\`. A session reference does not load that file.
+  For a single image input, place a clip with that \`mediaId\` on the track below
+  and read it with \`media()\` as described above.
 
 \`check\` tells you when a program uses an effect or an argument that Timeline does
 not have.

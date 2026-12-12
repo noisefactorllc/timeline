@@ -9,7 +9,7 @@ Timeline cuts Noisemaker programs to music on a timeline. A video is a **project
 
 For the roles and control paths of the other Noise Factor products, start
 from the platform guide at https://noisefactor.io/llms.txt. Noisedeck,
-Polymorphic, Visualize, HD4, Foundry and Shade run Noisemaker programs in
+Polymorphic, Visualize, HD4 and Foundry run Noisemaker programs in
 live browser sessions; Layers edits a separate layer document. Timeline cuts
 those programs and local media into a video through a project folder and CLI.
 
