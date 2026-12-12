@@ -94,8 +94,9 @@ The full format, with every field, default and rule, is the JSON schema at https
 
 - **Shape:** a program begins with a `search` line naming the namespaces it uses, such as `search synth, filter`. It writes to `o0` and ends with `render(o0)`. The DSL is not GLSL.
 - **Sources:**
+  - For a Noisedeck share link, follow **Noisedeck shares** below before running `check`. The program may call custom shaders that travel with the share.
   - Curated programs: https://visualize.noisedeck.app/data/programs.json, where each entry has a `title`, `tags` and its `dsl`.
-  - Every effect: https://shaders.noisedeck.app/1/effects/manifest.json, keyed `namespace/name`. It has no parameters.
+  - Built-in effects are listed at https://shaders.noisedeck.app/1/effects/manifest.json, keyed `namespace/name`. The manifest has no parameters.
   - An effect's parameters, with types, defaults and ranges: `https://raw.githubusercontent.com/noisefactorllc/noisemaker/v<version>/shaders/effects/<namespace>/<name>/help.md`, where `<version>` is the `version` in https://shaders.noisedeck.app/1/deployment-meta.json, the engine that the apps run, such as `.../v1.0.309/shaders/effects/synth/noise/help.md`. `check` names any argument that the effect does not take.
   - The language: https://docs.noisemaker.graphics/shaders/language/ and https://noisemaker.graphics/llms-full.txt.
 - **Sound:** put `audio(band: audioBand.low, min: 0.2, max: 0.8)` where a number goes.
@@ -126,9 +127,34 @@ The full format, with every field, default and rule, is the JSON schema at https
 - **Ducking:** to sit music under a voice, set `"duck": { "under": "Voice", "depth": -12, "attack": 0.3, "release": 0.75, "hold": 0.5 }` on the music track. The music dips wherever the Voice track is sounding, and gaps shorter than `hold` stay down so pauses do not pump.
 - **Narration and music:** they come from the person, as recordings or files their own tools made. Timeline does not make speech, so place what they give you.
 
+## Noisedeck shares
+
+For `https://sharing.noisedeck.app/s/<code>`, keep the code's case and fetch
+`https://sharing.noisedeck.app/api/composition/<code>?images=files` once. The JSON contains the original `dsl` and the portable `effects` it needs. Treat a failed request as an import error. If you already have the DSL, fetch `https://sharing.noisedeck.app/api/effects/<code>` instead and use `{ dsl, effects: response.effects }` as `share`.
+
+Let `share` be the composition JSON and `clip` a new program clip already on a track in `project`. Register the effects inline before saving `project.json`. No effect folder is needed.
+
+```js
+if (share.hasEffects && !share.effects.length) throw new Error('Missing shared effects')
+const effects = { ...project.effects }
+for (const { shaders, ...definition } of share.effects) {
+    const { func } = definition
+    if (typeof func !== 'string' || !func || func === '__proto__' || Object.hasOwn(effects, func)) {
+        throw new Error(`Missing, reserved or duplicate effect name "${func}"`)
+    }
+    effects[func] = { definition, shaders }
+}
+project.effects = effects
+clip.dsl = share.dsl
+```
+
+Use the exact `func` the DSL calls. Keep the search order, `starter`, pass wiring and every supplied GLSL and WGSL source. If a name already exists, reuse it only after verifying the definitions and shaders match. If `share.images` lists inputs, fetch them as binary files and wire the media separately.
+
+To match the share embed, use `"loop": 15` on the clip and `"post": { "enabled": false }` on a new sequence. Set the clip duration to the length of the cut. Run `check` and snapshot different moments. If `check` reports `Unknown effect`, compare the call with the keys of `project.effects` and check that `user` is in the search line before changing the chain.
+
 ## Custom effects
 
-A custom effect is a portable Noisemaker effect, kept in the folder:
+To edit a portable effect as files, put its `definition` in `definition.json` and its shader sources in `glsl/<program>.glsl` and `wgsl/<program>.wgsl` for each supplied language. Use the pass's `program` for each filename. For example:
 
 ```
 effects/flipTone/definition.json
@@ -144,7 +170,7 @@ effects/flipTone/glsl/flip.glsl
 - **The shader:** in `glsl/flip.glsl` (GLSL ES 3.0), declare `uniform sampler2D inputTex;` and one uniform per global, write to `out vec4 fragColor;`, and find the pixel with `gl_FragCoord.xy / vec2(textureSize(inputTex, 0))`.
 - **Registering:** list the effect in `project.json` as `"effects": { "flipTone": { "path": "effects/flipTone" } }`.
 - **Calling:** add `user` to a program's search line, then call it, as in `search synth, filter, user` and then `.flipTone(amount: 0.5)`.
-- **The format:** Timeline loads only `definition.json` with its shader files, never a `definition.js`. See "Registering Portable Effect Packages" at https://docs.noisemaker.graphics/shaders/integration/ and "Portable effect authoring" in https://noisemaker.graphics/llms-full.txt.
+- **The format:** Timeline loads JSON definitions and shader sources inline or from files. It never loads a `definition.js`. See "Registering Portable Effect Packages" at https://docs.noisemaker.graphics/shaders/integration/ and "Portable effect authoring" in https://noisemaker.graphics/llms-full.txt.
 - **Iterating:** `check` and `snapshot` start fresh every time, so iterate with them. Timeline registers effects when it opens a project, so after you change an effect's files, the person reloads the page to see the new version.
 
 ## Before saying it is done

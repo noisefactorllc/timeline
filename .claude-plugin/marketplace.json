@@ -9,7 +9,7 @@
       "name": "timeline",
       "source": "./",
       "description": "Make music videos and ads with Noise Factor Timeline from a project folder: check, snapshot and render it. Media stays on your computer.",
-      "version": "0.1.0"
+      "version": "0.1.1"
     }
   ]
 }
