@@ -43,6 +43,22 @@ test('a program clip whose string holds // plays and renders', async ({ page }) 
     expect(errors).toEqual([])
 })
 
+test('a same-frame edit reads as stale while an export holds the preview', async ({ page }) => {
+    await boot(page)
+    await settleAt(page, 0)
+    const before = await monitorStats(page)
+    // An export owns the renderers, so the loop cannot draw the edited frame.
+    await page.evaluate(() => { window.__timeline.renderer.exporting = true })
+    await page.evaluate(() => {
+        window.__timeline.store.edit('plain', s => { s.post.enabled = false })
+    })
+    expect(await page.evaluate(() => window.__timeline.previewStale)).toBe(true)
+    await page.evaluate(() => { window.__timeline.renderer.exporting = false })
+    await page.waitForFunction(() => window.__timeline.previewStale === false, null, { timeout: 120_000 })
+    const after = await monitorStats(page)
+    expect(Math.abs(after.mean - before.mean) + Math.abs(after.max - before.max), 'the drawn frame follows the edit').toBeGreaterThan(1)
+})
+
 test('a settled frame is the drawn frame, not just the compiled one', async ({ page }) => {
     await boot(page, { demo: false })
     await page.evaluate(dsl => {

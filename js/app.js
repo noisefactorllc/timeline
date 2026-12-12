@@ -1427,7 +1427,10 @@ window.__timeline = {
         const seq = store.seq
         if (!seq) return true
         const f = Math.min(frameAt(store.playhead, seq.fps), Math.max(0, Math.round(seq.duration * seq.fps) - 1))
-        return lastFrame !== f
+        // A pending redraw is stale even at the same frame index: an edit, a
+        // compiled program or a resize marks the preview dirty, and an export
+        // holds the loop, so the monitor can still show the frame before it.
+        return dirty || lastFrame !== f
     },
     exportSequence: (settings) => exportSequence({
         seq: store.seq, project: store.project, renderer, pool, audio, settings,
