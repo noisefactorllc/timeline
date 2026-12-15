@@ -1,0 +1,211 @@
+{
+  "name": "Prism Engine",
+  "func": "prismEngine",
+  "description": "A rotating crystal garden in deep space. Form chooses the flower, armillary, corridor, helix, satellites, turbine or orrery. Derived from Shiny Black Forest by Noise Factor LLC.",
+  "starter": true,
+  "tags": [
+    "procedural",
+    "crystal"
+  ],
+  "globals": {
+    "form": {
+      "type": "float",
+      "min": 0,
+      "max": 6,
+      "default": 0,
+      "step": 1,
+      "uniform": "form"
+    },
+    "distanceCam": {
+      "type": "float",
+      "min": 5,
+      "max": 22,
+      "default": 12,
+      "step": 0.001,
+      "uniform": "distanceCam"
+    },
+    "orbit": {
+      "type": "float",
+      "min": 0,
+      "max": 3.14,
+      "default": 0.55,
+      "step": 0.001,
+      "uniform": "orbit"
+    },
+    "angle": {
+      "type": "float",
+      "min": -3.14,
+      "max": 3.14,
+      "default": 0,
+      "step": 0.001,
+      "uniform": "angle"
+    },
+    "tilt": {
+      "type": "float",
+      "min": -1.55,
+      "max": 1.55,
+      "default": 0.05,
+      "step": 0.001,
+      "uniform": "tilt"
+    },
+    "roll": {
+      "type": "float",
+      "min": -3,
+      "max": 3,
+      "default": 0,
+      "step": 0.001,
+      "uniform": "roll"
+    },
+    "strike": {
+      "type": "float",
+      "min": 0,
+      "max": 1,
+      "default": 0.35,
+      "step": 0.001,
+      "uniform": "strike"
+    },
+    "snare": {
+      "type": "float",
+      "min": 0,
+      "max": 1,
+      "default": 0.25,
+      "step": 0.001,
+      "uniform": "snare"
+    },
+    "signal": {
+      "type": "float",
+      "min": 0,
+      "max": 1,
+      "default": 0.35,
+      "step": 0.001,
+      "uniform": "signal"
+    },
+    "hue": {
+      "type": "float",
+      "min": 0,
+      "max": 1,
+      "default": 0.61,
+      "step": 0.001,
+      "uniform": "hue"
+    },
+    "openPetals": {
+      "type": "float",
+      "min": 0,
+      "max": 1,
+      "default": 0.55,
+      "step": 0.001,
+      "uniform": "openPetals"
+    },
+    "halo": {
+      "type": "float",
+      "min": 0,
+      "max": 1.5,
+      "default": 0.7,
+      "step": 0.001,
+      "uniform": "halo"
+    }
+  },
+  "defaultProgram": "search user\nprismEngine().write(o0)\nrender(o0)",
+  "textures": {
+    "_bounds": {
+      "width": 2,
+      "height": 192,
+      "format": "rgba32f"
+    },
+    "_shapes": {
+      "width": 4,
+      "height": 1152,
+      "format": "rgba32f"
+    },
+    "_glow": {
+      "width": {
+        "scale": 0.25
+      },
+      "height": {
+        "scale": 0.25
+      },
+      "format": "rgba16f"
+    },
+    "_lit": {
+      "width": {
+        "scale": 1
+      },
+      "height": {
+        "scale": 1
+      },
+      "format": "rgba16f"
+    },
+    "_diffraction": {
+      "width": {
+        "scale": 0.25
+      },
+      "height": {
+        "scale": 0.25
+      },
+      "format": "rgba16f"
+    }
+  },
+  "passes": [
+    {
+      "name": "lattice",
+      "program": "lattice",
+      "inputs": {},
+      "outputs": {
+        "color": "_shapes"
+      }
+    },
+    {
+      "name": "clusters",
+      "program": "clusters",
+      "inputs": {
+        "shapeTex": "_shapes"
+      },
+      "outputs": {
+        "color": "_bounds"
+      }
+    },
+    {
+      "name": "prisms",
+      "program": "prisms",
+      "inputs": {
+        "shapeTex": "_shapes",
+        "boundsTex": "_bounds"
+      },
+      "outputs": {
+        "color": "_lit"
+      }
+    },
+    {
+      "name": "scatter",
+      "program": "scatter",
+      "inputs": {
+        "sceneTex": "_lit"
+      },
+      "outputs": {
+        "color": "_glow"
+      }
+    },
+    {
+      "name": "diffraction",
+      "program": "diffraction",
+      "inputs": {
+        "glowTex": "_glow"
+      },
+      "outputs": {
+        "color": "_diffraction"
+      }
+    },
+    {
+      "name": "finish",
+      "program": "finish",
+      "inputs": {
+        "sceneTex": "_lit",
+        "glowTex": "_glow",
+        "flareTex": "_diffraction"
+      },
+      "outputs": {
+        "color": "outputTex"
+      }
+    }
+  ]
+}

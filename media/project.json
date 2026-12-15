@@ -1,0 +1,494 @@
+{
+  "schema": 1,
+  "name": "Demo: Refinery",
+  "media": {
+    "med_refinery_drums": {
+      "kind": "audio",
+      "name": "Refinery drums",
+      "type": "audio/flac",
+      "duration": 60,
+      "path": "refinery-drums.flac"
+    },
+    "med_refinery_synths": {
+      "kind": "audio",
+      "name": "Refinery synths",
+      "type": "audio/flac",
+      "duration": 60,
+      "path": "refinery-synths.flac"
+    },
+    "med_refinery_outline": {
+      "kind": "image",
+      "name": "Noisedeck · Outline",
+      "type": "image/png",
+      "path": "noisedeck-2-version-b-outline.png"
+    },
+    "med_refinery_solid": {
+      "kind": "image",
+      "name": "Noisedeck · Solid",
+      "type": "image/png",
+      "path": "noisedeck-2-version-a.png"
+    }
+  },
+  "sequences": {
+    "refinery": {
+      "name": "Refinery",
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "duration": 30,
+      "bpm": 128,
+      "tracks": [
+        {
+          "name": "Refinery",
+          "clips": [
+            {
+              "id": "clp_drop",
+              "type": "sequence",
+              "name": "Drop",
+              "start": 0,
+              "duration": 15,
+              "sequenceId": "drop",
+              "loopSequence": true
+            },
+            {
+              "id": "clp_glass_after_rain",
+              "type": "program",
+              "name": "Glass after rain",
+              "start": 15,
+              "duration": 7.5,
+              "loop": 15,
+              "dsl": "search user\nlet drift = osc(type: oscKind.sine, min: 0.025, max: 0.19, offset: 0.25)\nlet dolly = osc(type: oscKind.sine, min: 0.26, max: 0.86, offset: 0.75)\nlet open = audio(band: audioBand.mid, channel: 2, min: 0.24, max: 1)\nlet filament = audio(band: audioBand.high, channel: 2, min: 0.58, max: 1)\nobsidianTide(\n  travel: drift, approach: 0.74, altitude: 0.62,\n  bloom: open, fracture: audio(band: audioBand.mid, channel: 1, min: 0.29, max: 1),\n  fissure: 0.73, power: filament, current: 0.83,\n  spores: 0.76, focus: 0.51, hue: 0.78,\n  gloss: 0.94, halo: 0.62, trailIntensity: 86\n).write(o0)\nrender(o0)",
+              "tint": "#fe966a"
+            },
+            {
+              "id": "clp_phase_bloom",
+              "type": "program",
+              "name": "Phase bloom",
+              "start": 22.5,
+              "duration": 7.5,
+              "loop": 15,
+              "dsl": "search user\nlet kick = audio(band: audioBand.low, channel: 1, min: 0, max: 1)\nlet iron = audio(band: audioBand.mid, channel: 1, min: 0, max: 1)\nlet acid = audio(band: audioBand.mid, channel: 2, min: 0, max: 1)\nlet flare = audio(band: audioBand.high, channel: 2, min: 0.5, max: 0.98)\nlet breath = osc(type: oscKind.sine, min: 0.42, max: 0.98, speed: 2, offset: 0.18)\nprismEngine(\n  form: 6, distanceCam: 8.4, orbit: 0.52, angle: -0.05,\n  tilt: -0.18, roll: -1, strike: kick, snare: iron, signal: acid,\n  hue: 0.72, openPetals: breath, halo: flare\n).write(o0)\nrender(o0)",
+              "tint": "#e54dc4",
+              "keys": {
+                "opacity": [
+                  {
+                    "t": 0,
+                    "v": 1,
+                    "ease": "sine.inOut"
+                  },
+                  {
+                    "t": 2.8125,
+                    "v": 1,
+                    "ease": "sine.inOut"
+                  },
+                  {
+                    "t": 3.75,
+                    "v": 0.24,
+                    "ease": "sine.inOut"
+                  },
+                  {
+                    "t": 4.6875,
+                    "v": 0.1,
+                    "ease": "sine.inOut"
+                  },
+                  {
+                    "t": 5.625,
+                    "v": 0,
+                    "ease": "sine.inOut"
+                  }
+                ]
+              }
+            }
+          ],
+          "transitions": [
+            {
+              "from": "clp_drop",
+              "to": "clp_glass_after_rain",
+              "duration": 0.9375,
+              "preset": "dissolve"
+            },
+            {
+              "from": "clp_glass_after_rain",
+              "to": "clp_phase_bloom",
+              "duration": 0.328125,
+              "preset": "refract"
+            }
+          ]
+        },
+        {
+          "name": "Optics",
+          "clips": [
+            {
+              "id": "clp_optics",
+              "type": "program",
+              "name": "Optics",
+              "start": 0,
+              "duration": 26.25,
+              "loop": 7.5,
+              "dsl": "search synth, filter, render\nmedia()\n  .subchain(name: \"prism optics\", id: \"rfny\") {\n    .chromaticAberration(aberration: audio(band: audioBand.high, channel: 1, min: 0.006, max: 0.058))\n    .vignette(brightness: 0.012, alpha: 0.19)\n  }\n  .write(o0)\nrender(o0)",
+              "keys": {
+                "opacity": [
+                  {
+                    "t": 0,
+                    "v": 1,
+                    "ease": "sine.inOut"
+                  },
+                  {
+                    "t": 25.35,
+                    "v": 1,
+                    "ease": "sine.inOut"
+                  },
+                  {
+                    "t": 26.1,
+                    "v": 0,
+                    "ease": "sine.inOut"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "V3",
+          "clips": []
+        },
+        {
+          "name": "Signal",
+          "clips": [
+            {
+              "id": "clp_noisedeck",
+              "type": "sequence",
+              "name": "Noisedeck",
+              "start": 25.3125,
+              "duration": 4.6875,
+              "sequenceId": "signal",
+              "loopSequence": false,
+              "blend": "screen"
+            }
+          ]
+        },
+        {
+          "name": "Address",
+          "clips": [
+            {
+              "id": "clp_address",
+              "type": "text",
+              "name": "Address",
+              "start": 26.6015625,
+              "duration": 3.3984375,
+              "y": 0.693,
+              "enter": {
+                "preset": "fade",
+                "duration": 0.5390625,
+                "ease": "sine.inOut"
+              },
+              "exit": {
+                "preset": "none",
+                "duration": 0.2,
+                "ease": "sine.in"
+              },
+              "text": "noisedeck.app",
+              "font": "Nunito",
+              "weight": 800,
+              "size": 0.054,
+              "lineHeight": 1.1,
+              "letterSpacing": 0.008,
+              "color": "#f7f7f7",
+              "align": "center",
+              "maxWidth": 0.8,
+              "backgroundPaddingX": 0.3,
+              "backgroundPaddingY": 0.3,
+              "backgroundRadius": 0
+            }
+          ]
+        }
+      ],
+      "audioTracks": [
+        {
+          "name": "Drums",
+          "clips": [
+            {
+              "mediaId": "med_refinery_drums",
+              "name": "Refinery drums",
+              "start": 0,
+              "duration": 30,
+              "offset": 30,
+              "fadeIn": 0.004,
+              "fadeOut": 1.875
+            }
+          ]
+        },
+        {
+          "name": "Synths",
+          "clips": [
+            {
+              "mediaId": "med_refinery_synths",
+              "name": "Refinery synths",
+              "start": 0,
+              "duration": 30,
+              "offset": 30,
+              "fadeIn": 0.004,
+              "fadeOut": 1.875
+            }
+          ]
+        }
+      ],
+      "markers": [
+        {
+          "time": 0,
+          "name": "Drop"
+        },
+        {
+          "time": 15,
+          "name": "Forest"
+        },
+        {
+          "time": 22.5,
+          "name": "Phase bloom"
+        },
+        {
+          "time": 26.25,
+          "name": "Noisedeck"
+        }
+      ],
+      "post": {
+        "enabled": false
+      }
+    },
+    "drop": {
+      "name": "Drop",
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "duration": 15,
+      "bpm": 128,
+      "tracks": [
+        {
+          "name": "V1",
+          "clips": [
+            {
+              "id": "clp_hex_turbine",
+              "type": "program",
+              "name": "Hex turbine",
+              "start": 0,
+              "duration": 1.875,
+              "offset": 1.51,
+              "loop": 7.5,
+              "dsl": "search user\nlet kick = audio(band: audioBand.low, channel: 1, min: 0, max: 1)\nlet iron = audio(band: audioBand.mid, channel: 1, min: 0, max: 1)\nlet acid = audio(band: audioBand.mid, channel: 2, min: 0, max: 1)\nlet flare = audio(band: audioBand.high, channel: 2, min: 0.46, max: 0.98)\nlet breath = osc(type: oscKind.sine, min: 0.18, max: 0.98, speed: 2, offset: 0.18)\nprismEngine(\n  form: 5, distanceCam: 11.5, orbit: 0.63, angle: 0.12,\n  tilt: 0, roll: -1, strike: kick, snare: iron, signal: acid,\n  hue: 0.92, openPetals: breath, halo: flare\n).write(o0)\nrender(o0)",
+              "tint": "#f16b5b"
+            },
+            {
+              "id": "clp_twin_spine",
+              "type": "program",
+              "name": "Twin spine",
+              "start": 1.875,
+              "duration": 1.875,
+              "offset": 6.05,
+              "loop": 7.5,
+              "dsl": "search user\nlet kick = audio(band: audioBand.low, channel: 1, min: 0, max: 1)\nlet iron = audio(band: audioBand.mid, channel: 1, min: 0, max: 1)\nlet acid = audio(band: audioBand.mid, channel: 2, min: 0, max: 1)\nlet flare = audio(band: audioBand.high, channel: 2, min: 0.43, max: 0.98)\nlet breath = osc(type: oscKind.sine, min: 0.18, max: 0.98, speed: 2, offset: 0.18)\nprismEngine(\n  form: 3, distanceCam: 9.3, orbit: 0.55, angle: 0.56,\n  tilt: 0.2, roll: 1, strike: kick, snare: iron, signal: acid,\n  hue: 0.48, openPetals: breath, halo: flare\n).write(o0)\nrender(o0)",
+              "tint": "#31b4d0"
+            },
+            {
+              "id": "clp_orchid_moons",
+              "type": "program",
+              "name": "Orchid moons",
+              "start": 3.75,
+              "duration": 1.875,
+              "offset": 2.3,
+              "loop": 7.5,
+              "dsl": "search user\nlet kick = audio(band: audioBand.low, channel: 1, min: 0, max: 1)\nlet iron = audio(band: audioBand.mid, channel: 1, min: 0, max: 1)\nlet acid = audio(band: audioBand.mid, channel: 2, min: 0, max: 1)\nlet flare = audio(band: audioBand.high, channel: 2, min: 0.44, max: 0.98)\nlet breath = osc(type: oscKind.sine, min: 0.59, max: 0.98, speed: 2, offset: 0.18)\nprismEngine(\n  form: 4, distanceCam: 12.5, orbit: 1.35, angle: 0.03,\n  tilt: 0.26, roll: 0, strike: kick, snare: iron, signal: acid,\n  hue: 0.78, openPetals: breath, halo: flare\n).write(o0)\nrender(o0)",
+              "tint": "#a855f7"
+            },
+            {
+              "id": "clp_glass_iris",
+              "type": "program",
+              "name": "Glass iris",
+              "start": 5.625,
+              "duration": 1.875,
+              "offset": 1.27,
+              "loop": 5.625,
+              "dsl": "search user\nlet kick = audio(band: audioBand.low, channel: 1, min: 0, max: 1)\nlet iron = audio(band: audioBand.mid, channel: 1, min: 0, max: 1)\nlet acid = audio(band: audioBand.mid, channel: 2, min: 0, max: 1)\nlet flare = audio(band: audioBand.high, channel: 2, min: 0.45, max: 0.98)\nlet breath = osc(type: oscKind.sine, min: 0.26, max: 0.98, speed: 2, offset: 0.18)\nprismEngine(\n  form: 2, distanceCam: 10, orbit: 0, angle: 0,\n  tilt: 0, roll: -1, strike: kick, snare: iron, signal: acid,\n  hue: 0.07, openPetals: breath, halo: flare\n).write(o0)\nrender(o0)",
+              "tint": "#f3a249"
+            },
+            {
+              "id": "clp_armillary",
+              "type": "program",
+              "name": "Armillary",
+              "start": 7.5,
+              "duration": 1.875,
+              "offset": 4.25,
+              "loop": 7.5,
+              "dsl": "search user\nlet kick = audio(band: audioBand.low, channel: 1, min: 0, max: 1)\nlet iron = audio(band: audioBand.mid, channel: 1, min: 0, max: 1)\nlet acid = audio(band: audioBand.mid, channel: 2, min: 0, max: 1)\nlet flare = audio(band: audioBand.high, channel: 2, min: 0.49, max: 0.98)\nlet breath = osc(type: oscKind.sine, min: 0.36, max: 0.98, speed: 2, offset: 0.18)\nprismEngine(\n  form: 1, distanceCam: 10.9, orbit: 1.1, angle: 1.2,\n  tilt: -0.19, roll: 1, strike: kick, snare: iron, signal: acid,\n  hue: 0.48, openPetals: breath, halo: flare\n).write(o0)\nrender(o0)",
+              "tint": "#f16b5b"
+            },
+            {
+              "id": "clp_solstice",
+              "type": "program",
+              "name": "Solstice",
+              "start": 9.375,
+              "duration": 1.875,
+              "offset": 0.28,
+              "loop": 7.5,
+              "dsl": "search user\nlet kick = audio(band: audioBand.low, channel: 1, min: 0, max: 1)\nlet iron = audio(band: audioBand.mid, channel: 1, min: 0, max: 1)\nlet acid = audio(band: audioBand.mid, channel: 2, min: 0, max: 1)\nlet flare = audio(band: audioBand.high, channel: 2, min: 0.4, max: 0.98)\nlet breath = osc(type: oscKind.sine, min: 0.14, max: 0.98, speed: 2, offset: 0.18)\nprismEngine(\n  form: 0, distanceCam: 11, orbit: 1.6, angle: 0.4,\n  tilt: -0.06, roll: 0, strike: kick, snare: iron, signal: acid,\n  hue: 0.04, openPetals: breath, halo: flare\n).write(o0)\nrender(o0)",
+              "tint": "#31b4d0"
+            },
+            {
+              "id": "clp_spindle",
+              "type": "program",
+              "name": "Spindle",
+              "start": 11.25,
+              "duration": 1.875,
+              "offset": 3.86,
+              "loop": 7.5,
+              "dsl": "search user\nlet kick = audio(band: audioBand.low, channel: 1, min: 0, max: 1)\nlet iron = audio(band: audioBand.mid, channel: 1, min: 0, max: 1)\nlet acid = audio(band: audioBand.mid, channel: 2, min: 0, max: 1)\nlet flare = audio(band: audioBand.high, channel: 2, min: 0.49, max: 0.98)\nlet breath = osc(type: oscKind.sine, min: 0.1, max: 0.98, speed: 2, offset: 0.18)\nprismEngine(\n  form: 3, distanceCam: 10.6, orbit: 1.25, angle: 1.28,\n  tilt: 0, roll: -1, strike: kick, snare: iron, signal: acid,\n  hue: 0.73, openPetals: breath, halo: flare\n).write(o0)\nrender(o0)",
+              "tint": "#a855f7"
+            },
+            {
+              "id": "clp_event_horizon",
+              "type": "program",
+              "name": "Event horizon",
+              "start": 13.125,
+              "duration": 1.875,
+              "offset": 0.8,
+              "loop": 3.75,
+              "dsl": "search user\nlet kick = audio(band: audioBand.low, channel: 1, min: 0, max: 1)\nlet iron = audio(band: audioBand.mid, channel: 1, min: 0, max: 1)\nlet acid = audio(band: audioBand.mid, channel: 2, min: 0, max: 1)\nlet flare = audio(band: audioBand.high, channel: 2, min: 0.62, max: 0.98)\nlet breath = osc(type: oscKind.sine, min: 0.43, max: 0.98, speed: 2, offset: 0.18)\nprismEngine(\n  form: 2, distanceCam: 11, orbit: 0, angle: 0,\n  tilt: 0, roll: 1, strike: kick, snare: iron, signal: acid,\n  hue: 0.59, openPetals: breath, halo: flare\n).write(o0)\nrender(o0)",
+              "tint": "#f3a249"
+            }
+          ],
+          "transitions": [
+            {
+              "from": "clp_hex_turbine",
+              "to": "clp_twin_spine",
+              "duration": 0.33281249999999996,
+              "preset": "hexagons"
+            },
+            {
+              "from": "clp_twin_spine",
+              "to": "clp_orchid_moons",
+              "duration": 0.25312500000000004,
+              "preset": "luma"
+            },
+            {
+              "from": "clp_orchid_moons",
+              "to": "clp_glass_iris",
+              "duration": 0.178125,
+              "preset": "glitch"
+            },
+            {
+              "from": "clp_glass_iris",
+              "to": "clp_armillary",
+              "duration": 0.4078125,
+              "preset": "refract"
+            },
+            {
+              "from": "clp_armillary",
+              "to": "clp_solstice",
+              "duration": 0.290625,
+              "preset": "iris"
+            },
+            {
+              "from": "clp_solstice",
+              "to": "clp_spindle",
+              "duration": 0.26718749999999997,
+              "preset": "hexagons"
+            },
+            {
+              "from": "clp_spindle",
+              "to": "clp_event_horizon",
+              "duration": 0.346875,
+              "preset": "luma"
+            }
+          ]
+        },
+        {
+          "name": "V2",
+          "clips": []
+        }
+      ],
+      "audioTracks": [],
+      "markers": [],
+      "post": {
+        "enabled": false,
+        "preset": "datamosh",
+        "loop": 7.5,
+        "dsl": "search synth, filter\n\n// the composited timeline\nmedia()\n  .corrupt(intensity: audio(band: audioBand.low, channel: 1, min: 0, max: 0.5), channelShift: 30, speed: 2)\n  .prismaticAberration(aberration: audio(band: audioBand.high, channel: 1, min: 0.1, max: 0.7))\n  .grain(alpha: 0.12)\n  .write(o0)\nrender(o0)"
+      }
+    },
+    "signal": {
+      "name": "Signal",
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "duration": 4.6875,
+      "bpm": 128,
+      "tracks": [
+        {
+          "name": "Noisedeck · Outline",
+          "clips": [
+            {
+              "id": "clp_noisedeck_outline",
+              "type": "image",
+              "mediaId": "med_refinery_outline",
+              "name": "Noisedeck · Outline",
+              "start": 0,
+              "duration": 4.6875,
+              "fit": "cover"
+            }
+          ]
+        },
+        {
+          "name": "Noisedeck · Solid",
+          "clips": [
+            {
+              "id": "clp_noisedeck_solid",
+              "type": "image",
+              "mediaId": "med_refinery_solid",
+              "name": "Noisedeck · Solid",
+              "start": 0,
+              "duration": 4.6875,
+              "fit": "cover",
+              "keys": {
+                "opacity": [
+                  {
+                    "t": 0,
+                    "v": 0,
+                    "ease": "sine.inOut"
+                  },
+                  {
+                    "t": 0.9234375,
+                    "v": 0,
+                    "ease": "sine.inOut"
+                  },
+                  {
+                    "t": 1.36875,
+                    "v": 1,
+                    "ease": "sine.inOut"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "audioTracks": [],
+      "markers": [],
+      "post": {
+        "enabled": true,
+        "loop": 4.6875,
+        "dsl": "search synth, user\nmedia()\n  .signalTrace(strike: audio(band: audioBand.low, channel: 1, min: 0, max: 1))\n  .write(o0)\nrender(o0)"
+      }
+    }
+  },
+  "mainSequenceId": "refinery",
+  "effects": {
+    "obsidianTide": {
+      "path": "effects/obsidianTide"
+    },
+    "prismEngine": {
+      "path": "effects/prismEngine"
+    },
+    "signalTrace": {
+      "path": "effects/signalTrace"
+    }
+  }
+}

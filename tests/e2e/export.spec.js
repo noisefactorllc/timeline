@@ -6,9 +6,9 @@ test('export renders every frame and muxes the timeline audio', async ({ page })
     const info = await page.evaluate(async () => {
         const tl = window.__timeline
         const { probeCodecs } = await import('/js/export/exporter.js')
-        const mp4 = await probeCodecs('mp4', 320, 180, 30)
+        const mp4 = await probeCodecs('mp4', 320, 180, 60)
         const format = mp4.video && mp4.audio ? 'mp4' : 'webm'
-        const start = 60 / 128 * 4 * 8 - 0.5
+        const start = 60 / 128 * 4 * 12 - 0.5
         const rendered = []
         const exact = tl.renderer.renderFrameExact.bind(tl.renderer)
         tl.renderer.renderFrameExact = (seq, t, opts) => {
@@ -30,11 +30,11 @@ test('export renders every frame and muxes the timeline audio', async ({ page })
             for (let i = 0; i < d.length; i++) {
                 sum += d[i] * d[i]
                 n++
-                if (firstLoud === null && Math.abs(d[i]) > 0.3) firstLoud = timestamp + i / buffer.sampleRate
+                if (firstLoud === null && Math.abs(d[i]) > 0.65) firstLoud = timestamp + i / buffer.sampleRate
             }
             t = timestamp
         }
-        // Decode a frame from each side of the build's first kick to prove frames differ.
+        // Decode a frame from each side of the kick into Phase bloom to prove frames differ.
         const sink = new mb.CanvasSink(video, { width: 64, height: 36, fit: 'fill' })
         const sig = async ts => {
             const wrapped = await sink.getCanvas(ts)
@@ -58,18 +58,18 @@ test('export renders every frame and muxes the timeline audio', async ({ page })
             b: await sig(1.2),
         }
     })
-    expect(info.frames).toBe(45)
-    expect(info.packets).toBe(45)
+    expect(info.frames).toBe(90)
+    expect(info.packets).toBe(90)
     expect(info.audioCodec).toBeTruthy()
     expect(info.channels).toBe(2)
     expect(info.rate).toBe(48000)
     expect(info.rms).toBeGreaterThan(0.01)
-    // The first kick of the build lands 0.5 s into this range.
+    // The first kick of Phase bloom lands 0.5 s into this range.
     expect(info.firstLoud).toBeGreaterThan(0.45)
     expect(info.firstLoud).toBeLessThan(0.6)
     expect(info.a).not.toBe(info.b)
-    const start = 60 / 128 * 4 * 8 - 0.5
-    const expectedTimes = Array.from({ length: 45 }, (_, k) => start + k / 30)
+    const start = 60 / 128 * 4 * 12 - 0.5
+    const expectedTimes = Array.from({ length: 90 }, (_, k) => start + k / 60)
     const frameCalls = info.frameTimes.filter(t => t >= start)
     expect(frameCalls).toEqual(expectedTimes)
 })
@@ -81,7 +81,7 @@ test('export writes straight to a chosen file and says where it went', async ({ 
     await boot(page)
     const mp4 = await page.evaluate(async () => {
         const { probeCodecs } = await import('/js/export/exporter.js')
-        const c = await probeCodecs('mp4', 960, 540, 30)
+        const c = await probeCodecs('mp4', 960, 540, 60)
         return !!(c.video && c.audio)
     })
     // Half a second from the start at half size: no pre-roll, and quick on a software renderer.

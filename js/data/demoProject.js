@@ -1,26 +1,13 @@
-/**
- * The demo project: a one-minute music video cut to the generated demo
- * track, built only from curated programs that use heightmap3d and
- * heightGrid. Each program is its curated original with one value wired
- * to the audio. Drums sit on A1 and synths on A2, so the terrain lifts
- * on the kick with `channel: 1` and swells with the synths with
- * `channel: 2`. The drop is a nested sequence that cuts on every bar
- * with its own post chain, inside a main sequence whose post chain
- * blooms on the kick and grains every frame.
- */
-
-import {
-    createProject, createSequence, createProgramClip, createSequenceClip, createAudioClip,
-} from '../model/project.js'
-import { insertClip, addTransition, addMarker } from '../model/edit.js'
-import { transitionPreset, postPreset } from './presets.js'
+// Refinery is an editable Timeline project in media/. The library's curated
+// starter programs remain available independently of the open project.
+import { uid } from '../model/project.js'
+import { UrlSource } from '../storage/folder.js'
 
 export const DEMO_ID = 'refinery'
+
+// The demo uses the second half of the original soundtrack.
 export const DEMO_BPM = 128
 export const DEMO_DURATION = 60
-
-const BAR = (60 / DEMO_BPM) * 4
-const BEAT = BAR / 4
 
 // The soundtrack ships as two lossless stems rendered from
 // scripts/demo-track/synth.js (npm run demo-audio regenerates them).
@@ -28,12 +15,6 @@ export const DEMO_STEMS = [
     { stem: 'drums', id: 'med_refinery_drums', name: 'Refinery drums', url: 'media/refinery-drums.flac' },
     { stem: 'synths', id: 'med_refinery_synths', name: 'Refinery synths', url: 'media/refinery-synths.flac' },
 ]
-
-function demoMedia() {
-    return Object.fromEntries(DEMO_STEMS.map(({ id, name, url }) => [id, {
-        id, kind: 'audio', name, type: 'audio/flac', duration: DEMO_DURATION, url,
-    }]))
-}
 
 // Curated programs from the Noisedeck library (`code` is the share code).
 const P = {
@@ -1141,72 +1122,24 @@ render(o2)`,
     },
 }
 
-/** The demo's programs, offered first in the library. */
 export const STARTER_PROGRAMS = Object.values(P).map(p => ({ name: p.name, dsl: p.dsl, tint: p.tint, tags: [] }))
 
-function clip(spec, start, duration, extra = {}) {
-    return createProgramClip({ name: spec.name, tint: spec.tint, dsl: spec.dsl, start, duration, loop: BAR * 8, ...extra })
-}
-
-function cut(track, a, b, preset, duration) {
-    addTransition(track, { from: a.id, to: b.id, duration, preset, dsl: transitionPreset(preset).dsl })
-}
-
-/** Point a post preset's bare audio() calls at the drums track. */
-function onDrums(dsl) {
-    return dsl.replace(/audio\(band: audioBand\.(low|high),/g, 'audio(band: audioBand.$1, channel: 1,')
-}
-
-export function createDemoProject() {
-    const project = createProject({ name: 'Demo: Refinery' })
+/** A fresh browser project on each open. Keep the shader sources with the
+ * project, so saved edits still render without an open project folder. */
+export async function createDemoProject() {
+    const { resolveEffect } = await import('../render/effects.js')
+    const source = new UrlSource('media')
+    const { project, problems } = await source.load()
+    const error = problems.find(p => p.level === 'error')
+    if (error) throw new Error(error.message)
+    project.id = uid('prj')
     project.demo = DEMO_ID
-    project.media = demoMedia()
-    const main = project.sequences[project.mainSequenceId]
-    Object.assign(main, { name: 'Refinery', duration: DEMO_DURATION, bpm: DEMO_BPM, fps: 30 })
-    main.audioTracks[0].name = 'Drums'
-    main.audioTracks[1].name = 'Synths'
-    // The main post chain blooms on the kick and shakes on the hats.
-    main.post = { enabled: true, preset: 'industrial', loop: BAR * 8, dsl: onDrums(postPreset('industrial').dsl) }
-
-    // The drop: a nested sequence that cuts on every bar.
-    const drop = createSequence({ name: 'Drop', duration: BAR * 8, fps: 30, tracks: 2, audioTracks: 0 })
-    drop.bpm = DEMO_BPM
-    drop.post = { enabled: true, preset: 'datamosh', loop: BAR * 4, dsl: onDrums(postPreset('datamosh').dsl) }
-    const order = [
-        P.nightVoxicles, P.rwnmq, P.cyberLandscape, P.waveSort,
-        P.blocko, P.voxicles, P.secretPattern, P.landscapeTest,
-    ]
-    const dropClips = order.map((spec, i) => insertClip(drop.tracks[0], clip(spec, i * BAR, BAR, { loop: BAR * 4, offset: i * BEAT })))
-    const dropCuts = ['hexagons', 'wipe', 'glitch', 'refract', 'iris', 'glitch', 'luma']
-    dropCuts.forEach((preset, i) => cut(drop.tracks[0], dropClips[i], dropClips[i + 1], preset, preset === 'glitch' ? BEAT : BEAT * 2))
-    project.sequences[drop.id] = drop
-    project.sequenceOrder.push(drop.id)
-
-    const v1 = main.tracks[0]
-    const intro = insertClip(v1, clip(P.cyberGrid, 0, BAR * 4))
-    const city = insertClip(v1, clip(P.horizon, BAR * 4, BAR * 4))
-    const build = insertClip(v1, clip(P.infrastructure, BAR * 8, BAR * 8))
-    const dropClip = insertClip(v1, createSequenceClip({ sequenceId: drop.id, name: 'Drop', start: BAR * 16, duration: BAR * 8 }))
-    const brk = insertClip(v1, clip(P.softWaves, BAR * 24, BAR * 4))
-    const finale = insertClip(v1, clip(P.minimumLegroom, BAR * 28, BAR * 4))
-    addTransition(v1, { from: null, to: intro.id, duration: BAR, preset: 'dissolve' })
-    cut(v1, intro, city, 'luma', BAR)
-    cut(v1, city, build, 'glitch', BEAT)
-    cut(v1, build, dropClip, 'flash', BEAT * 2)
-    cut(v1, dropClip, brk, 'iris', BAR)
-    cut(v1, brk, finale, 'glitch', BEAT)
-    addTransition(v1, { from: finale.id, to: null, duration: BAR, preset: 'dissolve' })
-
-    insertClip(main.tracks[1], clip(P.orthoLandscape, BAR * 28, BAR * 4, { blend: 'difference', opacity: 0.6 }))
-
-    const fadeOut = BAR
-    insertClip(main.audioTracks[0], Object.assign(createAudioClip({ mediaId: 'med_refinery_drums', name: 'Refinery drums', start: 0, duration: DEMO_DURATION }), { fadeOut }))
-    insertClip(main.audioTracks[1], Object.assign(createAudioClip({ mediaId: 'med_refinery_synths', name: 'Refinery synths', start: 0, duration: DEMO_DURATION }), { fadeOut }))
-
-    addMarker(main, 0, 'Intro')
-    addMarker(main, BAR * 8, 'Build')
-    addMarker(main, BAR * 16, 'Drop')
-    addMarker(main, BAR * 24, 'Break')
-    addMarker(main, BAR * 28, 'Final drop')
+    for (const media of Object.values(project.media)) {
+        media.url = `media/${media.path}`
+        delete media.path
+    }
+    await Promise.all(Object.entries(project.effects).map(async ([name, entry]) => {
+        project.effects[name] = await resolveEffect(entry, source, 'glsl')
+    }))
     return project
 }

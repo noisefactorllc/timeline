@@ -108,7 +108,7 @@ There is no build step. The site is `index.html`, `css/`, `js/`, `img/`, `media/
 
 ## Demo soundtrack
 
-The demo, Refinery, plays a 60-second industrial techno track at 128 BPM. It comes as two lossless stems in `media/`: `refinery-drums.flac` and `refinery-synths.flac`. The track is synthesized entirely by the code in `scripts/demo-track/synth.js`, with no samples.
+Refinery uses the closing half of a 60-second industrial techno track at 128 BPM. The full track ships as two lossless stems in `media/`: `refinery-drums.flac` and `refinery-synths.flac`. The track is synthesized entirely by the code in `scripts/demo-track/synth.js`, with no samples.
 
 ## Libraries
 

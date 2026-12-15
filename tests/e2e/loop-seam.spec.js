@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { boot } from './helpers.js'
 
-// The main post chain's loop length in the demo (BAR * 8 at 128 BPM).
+// Loop the main post chain at the cut into the forest (BAR * 8 at 128 BPM).
 const SEAM = (60 / 128) * 4 * 8
 
 /** A short hash of the presented frame, so two frames compare without image files. */
@@ -25,6 +25,11 @@ async function frameHash(page) {
 
 test('playback keeps rendering across the post chain loop seam', async ({ page }) => {
     await boot(page)
+    await page.evaluate(seam => {
+        const tl = window.__timeline
+        tl.actions.applyPostPreset('industrial')
+        tl.store.edit('Loop post', s => { s.post.loop = seam })
+    }, SEAM)
     const errors = []
     page.on('pageerror', err => errors.push(err.message))
 

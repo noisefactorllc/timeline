@@ -5,21 +5,21 @@ const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
 
 test('clicking a clip opens its DSL; editing it recompiles live', async ({ page }) => {
     await boot(page)
-    const clip = page.locator('.tl-clip', { hasText: 'Infrastructure' })
+    const clip = page.locator('.tl-clip', { hasText: 'Glass after rain' })
     await clip.click({ position: { x: 140, y: 40 }, timeout: 120_000 })
-    await expect(page.locator('.tl-insp-title')).toHaveValue('Infrastructure')
+    await expect(page.locator('.tl-insp-title')).toHaveValue('Glass after rain')
     const status = page.locator('.tl-editor-status')
     await page.evaluate(() => {
         const editor = document.querySelector('#inspector code-editor')
-        editor.value = editor.value.replace('index: toxic', 'index: neptune')
+        editor.value = editor.value.replace('hue: 0.78', 'hue: 0.63')
         editor.dispatchEvent(new CustomEvent('input', { detail: { value: editor.value } }))
     })
     await expect(status).toHaveText('Running', { timeout: 180_000 })
     const dsl = await page.evaluate(() => {
         const tl = window.__timeline
-        return tl.store.seq.tracks[0].clips.find(c => c.name === 'Infrastructure').dsl
+        return tl.store.seq.tracks[0].clips.find(c => c.name === 'Glass after rain').dsl
     })
-    expect(dsl).toContain('index: neptune')
+    expect(dsl).toContain('hue: 0.63')
     // The edit moved the playhead into the clip so the monitor shows it.
     const t = await page.evaluate(() => window.__timeline.store.playhead)
     expect(t).toBeGreaterThanOrEqual(60 / 128 * 4 * 8)
@@ -27,14 +27,14 @@ test('clicking a clip opens its DSL; editing it recompiles live', async ({ page 
 
 test('a broken program reports its error and keeps the last good frame', async ({ page }) => {
     await boot(page)
-    await page.locator('.tl-clip', { hasText: 'Infrastructure' }).click({ position: { x: 140, y: 40 }, timeout: 120_000 })
+    await page.locator('.tl-clip', { hasText: 'Glass after rain' }).click({ position: { x: 140, y: 40 }, timeout: 120_000 })
     await page.evaluate(() => {
         const editor = document.querySelector('#inspector code-editor')
-        editor.value = editor.value.replace('cell(', 'clel(')
+        editor.value = editor.value.replace('obsidianTide(', 'obsidianTypo(')
         editor.dispatchEvent(new CustomEvent('input', { detail: { value: editor.value } }))
     })
     await expect(page.locator('.tl-editor-status')).toHaveAttribute('data-state', 'error', { timeout: 180_000 })
-    await expect(page.locator('.tl-editor-status')).toContainText('clel')
+    await expect(page.locator('.tl-editor-status')).toContainText('obsidianTypo')
 })
 
 test('cut at the playhead, then undo and redo', async ({ page }) => {
@@ -60,11 +60,11 @@ test('dropping a transition from the library onto a cut adds it', async ({ page 
         const seq = tl.store.seq
         const v1 = seq.tracks[0]
         const before = v1.transitions.length
-        // Remove the build-to-drop flash, then put a wipe back on that cut through the drop path.
-        const flash = v1.transitions.find(t => t.preset === 'flash')
-        tl.store.selectTransition(flash.id)
+        // Remove the refraction into Phase bloom, then put a wipe back on that cut through the drop path.
+        const refract = v1.transitions.find(t => t.preset === 'refract')
+        tl.store.selectTransition(refract.id)
         tl.actions.deleteSelection()
-        const cutAt = v1.clips.find(c => c.name === 'Drop').start
+        const cutAt = v1.clips.find(c => c.name === 'Phase bloom').start
         tl.store.setTargetTrack(v1.id)
         tl.actions.seek(cutAt + 0.1)
         tl.actions.applyTransitionPreset('wipe')
@@ -73,13 +73,14 @@ test('dropping a transition from the library onto a cut adds it', async ({ page 
     })
     expect(result.after).toBe(result.before)
     expect(result.presets).toContain('wipe')
-    expect(result.presets).not.toContain('flash')
+    expect(result.presets).not.toContain('refract')
 })
 
 test('dragging a program from the library onto V3 places a clip there', async ({ page }) => {
     await boot(page)
     const card = page.locator('.tl-card', { hasText: 'blocko' }).first()
-    const lane = page.locator('.tl-lane.is-video').first()
+    const id = await page.evaluate(() => window.__timeline.store.seq.tracks[2].id)
+    const lane = page.locator(`.tl-lane.is-video[data-track-id="${id}"]`)
     await card.dragTo(lane, { targetPosition: { x: 300, y: 30 }, timeout: 120_000 })
     const v3 = await page.evaluate(() => window.__timeline.store.seq.tracks[2].clips.map(c => c.name))
     expect(v3).toContain('blocko')

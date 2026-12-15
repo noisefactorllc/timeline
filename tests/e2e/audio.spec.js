@@ -44,11 +44,11 @@ test('audio() reads each audio track by channel, and the mix without one', async
             const named = s.getDeviceChannelState({ name: 'Drums', channel: 1 })
             return { mix: s.low, drums: drums.low, synths: synths.mid, named: named.low }
         }
-        // Intro: drone and pads, no drums yet. Build: the first kick lands on bar 9.
-        return { intro: read(BAR * 2 + 0.01), kick: read(BAR * 8 + 0.03) }
+        // The forest break leaves the synths exposed. The kick returns with Phase bloom.
+        return { forest: read(BAR * 8 + 0.01), kick: read(BAR * 12 + 0.03) }
     }, { BAR })
-    expect(values.intro.drums).toBe(0)
-    expect(values.intro.synths).toBeGreaterThan(0.2)
+    expect(values.forest.drums).toBe(0)
+    expect(values.forest.synths).toBeGreaterThan(0.2)
     expect(values.kick.drums).toBeGreaterThan(0.3)
     expect(values.kick.named).toBe(values.kick.drums)
     expect(values.kick.mix).toBeGreaterThan(0)
@@ -56,7 +56,7 @@ test('audio() reads each audio track by channel, and the mix without one', async
 
 test('a program that calls audio() renders the music into its output', async ({ page }) => {
     await boot(page)
-    await page.locator('.tl-clip', { hasText: 'Infrastructure' }).click({ position: { x: 140, y: 40 }, timeout: 120_000 })
+    await page.locator('.tl-clip', { hasText: 'Phase bloom' }).click({ position: { x: 140, y: 40 }, timeout: 120_000 })
     await page.evaluate(value => {
         const editor = document.querySelector('#inspector code-editor')
         editor.value = value
@@ -68,27 +68,18 @@ test('a program that calls audio() renders the music into its output', async ({ 
         await tl.audio.mix(tl.store.project, tl.store.seq)
     })
 
-    const t = BAR * 8 + 0.5
-    await page.evaluate(t => {
-        const tl = window.__timeline
-        tl.audio.feed(tl.store.seq, t)
-        tl.actions.seek(t)
-    }, t)
+    const t = BAR * 12 + 0.5
     await settleAt(page, t)
     const withMusic = await readMonitor(page)
 
-    await page.evaluate(t => {
+    // The renderer feeds audio on every draw. Mute the actual mix and
+    // compare the same frame so only the audio input to bloom changes.
+    await page.evaluate(async () => {
         const tl = window.__timeline
-        tl.audio.feed(tl.store.seq, t)
-        const s = tl.audio.state
-        for (const band of ['low', 'mid', 'high']) {
-            s[band] = 0
-            s.getDefaultChannelState(1)[band] = 0
-            s.getDefaultChannelState(2)[band] = 0
-        }
-        tl.actions.seek(t + 1 / 30)
-    }, t)
-    await settleAt(page, t + 1 / 30)
+        tl.store.edit('Mute mix', s => { for (const track of s.audioTracks) track.muted = true })
+        await tl.audio.mix(tl.store.project, tl.store.seq)
+    })
+    await settleAt(page, t)
     const silenced = await readMonitor(page)
 
     expect(meanAbsDiff(withMusic, silenced)).toBeGreaterThan(10)
@@ -100,9 +91,9 @@ test('analysis is the same however the playhead got there', async ({ page }) => 
         const tl = window.__timeline
         const seq = tl.store.seq
         const at = t => { tl.audio.feed(seq, t); return [tl.audio.state.low, tl.audio.state.mid, tl.audio.state.high].join() }
-        const first = at(20.5)
-        at(3); at(44); at(20.4)
-        return first === at(20.5)
+        const first = at(24.5)
+        at(3); at(15); at(24.4)
+        return first === at(24.5)
     })
     expect(same).toBe(true)
 })
@@ -115,7 +106,7 @@ test('muting a track silences the mix but keeps it driving visuals', async ({ pa
         const seq = tl.store.seq
         await tl.audio.mix(tl.store.project, seq)
         const mix = tl.audio.currentMix(seq.id)
-        const t = BAR * 8 + 0.03
+        const t = BAR * 12 + 0.03
         const from = Math.round(t * 48000)
         const drumsOnly = mix.tracks.get(seq.audioTracks[0].id).getChannelData(0).subarray(from, from + 2400)
         const master = mix.master.getChannelData(0).subarray(from, from + 2400)
@@ -135,7 +126,7 @@ test('the demo soundtrack decodes from the stems that ship with the app', async 
     const stems = await page.evaluate(async () => {
         const { cachedAudioBuffer } = await import('/js/audio/media.js')
         const media = Object.values(window.__timeline.store.project.media)
-        return media.map(m => {
+        return media.filter(m => m.kind === 'audio').map(m => {
             const b = cachedAudioBuffer(m)
             return { url: m.url, duration: b?.duration, rate: b?.sampleRate, channels: b?.numberOfChannels }
         })

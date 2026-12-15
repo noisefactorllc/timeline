@@ -51,7 +51,7 @@ test('a Noisedeck effect zip imports, and a program reaches it with search user'
 })
 
 test('an effect zip that runs its own code is refused with the reason', async ({ page }) => {
-    await boot(page)
+    await boot(page, { demo: false })
     await page.evaluate(async () => {
         const { zipSync, strToU8 } = await import('fflate')
         const zip = zipSync({ 'definition.js': strToU8('export default {}'), 'glsl/x.glsl': strToU8('void main() {}') })

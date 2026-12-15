@@ -75,6 +75,7 @@ let lastSeqId = null
 let clipboard = null
 // A project folder from an earlier visit that File, Reopen last folder can open.
 let rememberedFolder = false
+let loadingDemo = false
 
 // --- actions ---------------------------------------------------------------
 
@@ -734,7 +735,17 @@ const actions = {
     },
 
     async openDemo() {
-        await actions.openProject(createDemoProject())
+        if (loadingDemo) return
+        loadingDemo = true
+        const current = store.project
+        try {
+            const demo = await createDemoProject()
+            if (store.project === current) await actions.openProject(demo)
+        } catch (err) {
+            actions.status(err?.message || 'Could not open the project')
+        } finally {
+            loadingDemo = false
+        }
     },
 
     async openProjectFromFile(file) {

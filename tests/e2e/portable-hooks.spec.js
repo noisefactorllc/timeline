@@ -15,7 +15,7 @@ const DEF = {
 const SHADERS = { flat: { glsl: 'void main() { fragColor = vec4(1.0, 0.0, 0.0, 1.0); }' } }
 
 test('an effect zip whose definition holds a non-function hook is refused with the reason', async ({ page }) => {
-    await boot(page)
+    await boot(page, { demo: false })
     await page.evaluate(async ({ definition, glsl }) => {
         const tl = window.__timeline
         const { zipSync, strToU8 } = await import('fflate')

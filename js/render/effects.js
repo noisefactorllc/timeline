@@ -23,7 +23,7 @@ function programsOf(definition) {
 }
 
 /** An effect's definition and shaders, read from the project or its folder. */
-export async function resolveEffect(entry, source) {
+export async function resolveEffect(entry, source, requiredLanguage = null) {
     if (entry.definition) return { definition: entry.definition, shaders: entry.shaders || {} }
     if (!source) throw new Error('its files are in a project folder, and no folder is open')
     const read = async path => new TextDecoder().decode(await source.readBytes(path))
@@ -32,6 +32,15 @@ export async function resolveEffect(entry, source) {
         definition = JSON.parse(await read(`${entry.path}/definition.json`))
     } catch (err) {
         throw new Error(`${entry.path}/definition.json ${/JSON/.test(err?.message) ? 'is not valid JSON' : 'could not be read'}`)
+    }
+    // Bundled effects declare their language up front. Load those passes
+    // together and propagate missing files before the current project closes.
+    if (requiredLanguage) {
+        const entries = await Promise.all(programsOf(definition).map(async program => {
+            const code = await read(`${entry.path}/${requiredLanguage}/${program}.${requiredLanguage}`)
+            return [program, { [requiredLanguage]: code }]
+        }))
+        return { definition, shaders: Object.fromEntries(entries) }
     }
     const shaders = {}
     for (const program of programsOf(definition)) {

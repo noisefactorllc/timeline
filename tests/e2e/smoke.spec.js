@@ -3,11 +3,11 @@ import { boot, settleAt, monitorStats } from './helpers.js'
 
 test('the demo opens with its tracks, transitions, markers and post chain', async ({ page }) => {
     const errors = await boot(page)
-    await expect(page.locator('.tl-clip', { hasText: 'Infrastructure' })).toBeVisible()
+    await expect(page.locator('.tl-clip', { hasText: 'Glass after rain' })).toBeVisible()
     await expect(page.locator('.tl-clip', { hasText: 'Drop' })).toBeVisible()
-    await expect(page.locator('.tl-transition')).toHaveCount(7)
-    await expect(page.locator('.tl-marker')).toHaveCount(5)
-    await expect(page.locator('.tl-post')).toContainText('Industrial')
+    await expect(page.locator('.tl-transition')).toHaveCount(2)
+    await expect(page.locator('.tl-marker')).toHaveCount(4)
+    await expect(page.locator('.tl-post')).toContainText('Post off')
     await expect(page.locator('.tl-track-header', { hasText: 'Drums' })).toContainText('channel: 1')
     expect(errors).toEqual([])
 })
@@ -15,24 +15,36 @@ test('the demo opens with its tracks, transitions, markers and post chain', asyn
 test('the transport sits under the frame and the time shows once, over the length', async ({ page }) => {
     await boot(page)
     await expect(page.locator('.tl-timecode')).toHaveCount(1)
-    await expect(page.locator('.tl-monitor .tl-timecode-total')).toHaveText('/ 00:01:00:00')
+    await expect(page.locator('.tl-monitor .tl-timecode-total')).toHaveText('/ 00:00:30:00')
     await expect(page.locator('.tl-toolbar [aria-label="Play or pause (Space)"]')).toHaveCount(0)
     const play = page.locator('.tl-monitor .tl-transport [aria-label="Play or pause (Space)"]')
     const [canvas, transport] = await Promise.all([page.locator('.tl-monitor-canvas'), play].map(l => l.boundingBox()))
     expect(transport.y).toBeGreaterThan(canvas.y + canvas.height)
     expect(Math.abs(transport.x + transport.width / 2 - (canvas.x + canvas.width / 2))).toBeLessThan(20)
     await page.locator('.tl-transport [aria-label="Go to end (End)"]').click()
-    await expect(page.locator('.tl-monitor .tl-timecode')).toHaveText('00:01:00:00')
+    await expect(page.locator('.tl-monitor .tl-timecode')).toHaveText('00:00:30:00')
 })
 
-test('a frame inside the nested drop renders every layer and both post chains', async ({ page }) => {
+test('the nested drop and signal render their layers and both post chains', async ({ page }) => {
     await boot(page)
-    await settleAt(page, 31)
+    await page.evaluate(() => {
+        const tl = window.__timeline
+        tl.actions.applyPostPreset('industrial')
+        tl.store.edit('Nested post', (_, project) => { project.sequences.drop.post.enabled = true })
+    })
+    await expect(page.locator('.tl-post')).toContainText('Industrial')
+    await settleAt(page, 1)
+    const drop = await page.evaluate(() => [...window.__timeline.pool.entries.keys()])
+    expect(drop).toEqual(expect.arrayContaining(['root/post', 'root/clp_drop/clp_hex_turbine', 'root/clp_drop/post']))
+    const first = await monitorStats(page)
+    expect(first.max - first.min).toBeGreaterThan(40)
+
+    await settleAt(page, 25.95)
     const keys = await page.evaluate(() => [...window.__timeline.pool.entries.keys()])
-    // the main sequence's post chain, the nested sequence's clip and its own post chain
+    // The optics layer and both post chains overlap as the signal draws.
     expect(keys).toContain('root/post')
-    expect(keys.some(k => /^root\/clp_[^/]+\/clp_/.test(k))).toBe(true)
-    expect(keys.some(k => /^root\/clp_[^/]+\/post$/.test(k))).toBe(true)
+    expect(keys).toContain('root/clp_optics')
+    expect(keys).toContain('root/clp_noisedeck/post')
     const errors = await page.evaluate(() => [...window.__timeline.pool.dslErrors.values()])
     expect(errors).toEqual([])
     const stats = await monitorStats(page)
