@@ -89,7 +89,7 @@ The full format, with every field, default and rule, is the JSON schema at `<bas
   - For a Noisedeck share link, follow **Noisedeck shares** below before running `check`. The program may call custom shaders that travel with the share.
   - Curated programs: https://visualize.noisedeck.app/data/programs.json, where each entry has a `title`, `tags` and its `dsl`.
   - Built-in effects are listed at https://shaders.noisedeck.app/1/effects/manifest.json, keyed `namespace/name`. The manifest has no parameters.
-  - An effect's parameters, with types, defaults and ranges: `https://raw.githubusercontent.com/noisefactorllc/noisemaker/v<version>/shaders/effects/<namespace>/<name>/help.md`, where `<version>` is the `version` in https://shaders.noisedeck.app/1/deployment-meta.json, the engine that the apps run, such as `.../v1.0.309/shaders/effects/synth/noise/help.md`. `check` names any argument that the effect does not take.
+  - An effect's parameters, with types, defaults and ranges: `https://raw.githubusercontent.com/noisefactorllc/noisemaker/v<version>/shaders/effects/<namespace>/<name>/help.md`, where `<version>` is the `version` in https://shaders.noisedeck.app/1/deployment-meta.json, the engine that the apps run, such as `.../v1.5.56/shaders/effects/synth/noise/help.md`. `check` names any argument that the effect does not take.
   - The language: https://docs.noisemaker.graphics/shaders/language/ and https://noisemaker.graphics/llms-full.txt.
 - **Sound:** put `audio(band: audioBand.low, min: 0.2, max: 0.8)` where a number goes.
   - Bands are `low`, `mid`, `high` and `vol`.
