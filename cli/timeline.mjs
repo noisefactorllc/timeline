@@ -177,15 +177,17 @@ class Cdp {
     }
 
     async close() {
-        try { await this.send('Browser.close') } catch { /* already gone */ }
-        try { this.ws.close() } catch { /* already closed */ }
-        if (this.chrome.exitCode === null) {
-            await new Promise(done => {
-                const timer = setTimeout(() => { this.chrome.kill(); done() }, 5000)
-                this.chrome.once('exit', () => { clearTimeout(timer); done() })
-            })
+        const running = this.chrome.exitCode === null && this.chrome.signalCode === null
+        const exited = running ? new Promise(done => this.chrome.once('exit', done)) : null
+        // Chrome does not always answer this request, so wait for it to exit instead.
+        try { this.send('Browser.close').catch(() => { /* already gone */ }) } catch { /* already gone */ }
+        if (running) {
+            const timer = setTimeout(() => this.chrome.kill('SIGKILL'), 5000)
+            await exited
+            clearTimeout(timer)
         }
-        rmSync(this.profile, { recursive: true, force: true })
+        try { this.ws.close() } catch { /* already closed */ }
+        rmSync(this.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
     }
 }
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -90,3 +90,71 @@ for (const [command, option] of [['snapshot', '--at'], ['render', '--from'], ['r
         })
     }
 }
+
+// A stand-in for Chrome that refuses every request, never answers
+// Browser.close and ignores SIGTERM.
+const STUCK_CHROME = `#!/usr/bin/env node
+const { createHash } = require('node:crypto')
+const { writeFileSync } = require('node:fs')
+const profile = process.argv.find(arg => arg.startsWith('--user-data-dir=')).slice(16)
+writeFileSync(process.env.STUCK_CHROME_LOG, JSON.stringify({ pid: process.pid, profile }))
+process.on('SIGTERM', () => {})
+const server = require('node:http').createServer()
+server.on('upgrade', (req, socket) => {
+    const key = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')
+    socket.write('HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Accept: ' + key + '\\r\\n\\r\\n')
+    socket.on('error', () => {})
+    let data = Buffer.alloc(0)
+    socket.on('data', chunk => {
+        data = Buffer.concat([data, chunk])
+        while (data.length >= 2) {
+            const extended = (data[1] & 127) === 126
+            const head = extended ? 8 : 6
+            if (data.length < head) return
+            const size = extended ? data.readUInt16BE(2) : data[1] & 127
+            if (data.length < head + size) return
+            const mask = data.subarray(head - 4, head)
+            const body = Buffer.from(data.subarray(head, head + size)).map((byte, i) => byte ^ mask[i % 4])
+            const text = (data[0] & 15) === 1
+            data = data.subarray(head + size)
+            if (!text) continue
+            const { id, method } = JSON.parse(body.toString())
+            if (method === 'Browser.close') continue
+            const reply = Buffer.from(JSON.stringify({ id, error: { message: 'refused' } }))
+            socket.write(Buffer.concat([Buffer.from([0x81, reply.length]), reply]))
+        }
+    })
+})
+server.listen(0, '127.0.0.1', () => {
+    process.stderr.write('DevTools listening on ws://127.0.0.1:' + server.address().port + '/\\n')
+})
+`
+
+test('the command ends when Chrome never answers the request to close', { skip: process.platform === 'win32' }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'timeline-stuck-chrome-'))
+    let chrome
+    try {
+        const path = join(dir, 'chrome.cjs')
+        const log = join(dir, 'chrome.json')
+        const project = join(dir, 'project')
+        writeFileSync(path, STUCK_CHROME, { mode: 0o755 })
+        mkdirSync(project)
+        writeFileSync(join(project, 'project.json'), '{ "sequences": { "main": {} } }')
+        const result = spawnSync(process.execPath, [CLI, 'check', project], {
+            encoding: 'utf8', timeout: 20_000, killSignal: 'SIGKILL',
+            env: { ...process.env, CHROME_PATH: path, STUCK_CHROME_LOG: log },
+        })
+        chrome = JSON.parse(readFileSync(log, 'utf8'))
+        assert.equal(result.error, undefined, 'the command was still running after 20 s')
+        assert.equal(result.status, 1, result.stderr)
+        assert.match(result.stderr, /refused/)
+        assert.throws(() => process.kill(chrome.pid, 0), { code: 'ESRCH' }, 'Chrome is still running')
+        assert.equal(existsSync(chrome.profile), false, 'the temporary profile is still on disk')
+    } finally {
+        if (chrome) {
+            try { process.kill(chrome.pid, 'SIGKILL') } catch { /* already gone */ }
+            rmSync(chrome.profile, { recursive: true, force: true })
+        }
+        rmSync(dir, { recursive: true, force: true })
+    }
+})
