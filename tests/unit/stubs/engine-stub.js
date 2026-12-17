@@ -11,11 +11,6 @@ export function extractEffectNamesFromDsl() {
     return []
 }
 
-/**
- * The engine's scene clock, as the scene renderer reads it: `elapsed` is the
- * seconds from the clock's first tick to the tick it was handed, and a reset
- * makes the next tick the new start. `delta` clamps a backwards step to zero.
- */
 export function createClock() {
     return {
         elapsed: 0,
@@ -56,8 +51,6 @@ export class CanvasRenderer {
         this.manifest = { 'test-effect': {} }
         this.pipeline = null
         this.mediaSteps = []
-        // A scene() program has a clock; a 2D program has none, and reads the
-        // phase itself, so only a scene's render advances this one.
         this.isScene = false
         this._clock = createClock()
         this.loopDuration = 10
@@ -96,7 +89,6 @@ export class CanvasRenderer {
 
     setAudioState() {}
 
-    /** The scene clock, on a scene() program only. */
     get clock() {
         return this.isScene ? this._clock : null
     }
@@ -138,7 +130,6 @@ export class CanvasRenderer {
     render(phase) {
         this.canvas.present = false
         this.phase = phase
-        // A scene render moves the scene clock to the instant the phase is.
         if (this.isScene) this._clock.tick(phase * this.loopDuration * 1000)
         if (this.holdRender) return new Promise(() => {})
         return new Promise(resolve => {

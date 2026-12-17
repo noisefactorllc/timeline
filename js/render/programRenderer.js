@@ -196,13 +196,6 @@ export class ProgramRenderer {
         if (loopSeconds > 0 && loopSeconds !== this._loopSeconds) {
             this._loopSeconds = loopSeconds
             this._renderer.setLoopDuration?.(loopSeconds)
-            // A scene renderer reads the engine's clock as its time, and the
-            // clock anchors its start at the first frame it ticks. A clip can
-            // be first shown at any phase — scrubbed into, or exported from the
-            // middle — and anchoring there would offset every later frame by
-            // that phase, so the same frame would differ between a scrub and an
-            // export. Anchor at the loop's start instead: the clock then reads
-            // phase × loop, the instant the frame is, in any order.
             const clock = this._renderer.clock
             if (clock) {
                 clock.reset?.()

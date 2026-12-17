@@ -57,12 +57,6 @@ test('a scene() program runs its clock on the clip loop, not the engine default'
 
 test('a scene frame renders the instant its phase names, wherever it is first shown', async ({ page }) => {
     const errors = await boot(page, { demo: false })
-    // Move the playhead inside the clip's span before the clip exists, so the
-    // first frame the scene ever renders is at that phase and not at the start
-    // of its loop. The engine anchors its scene clock at the first frame it
-    // ticks, so a host that leaves it there offsets every frame by that phase:
-    // a scrub into the middle would show the loop start, and the same frame
-    // would not match its export.
     await page.evaluate(() => window.__timeline.actions.seek(2))
     await page.evaluate(dsl => {
         const tl = window.__timeline
@@ -83,8 +77,6 @@ test('a scene frame renders the instant its phase names, wherever it is first sh
     expect(at2).toBeGreaterThan(1.95)
     expect(at2).toBeLessThan(2.05)
 
-    // Two thirds into a 3 s loop is the loop start; back at 2 s the scene must
-    // read the same instant it did before, in either direction.
     await settleAt(page, 3)
     const at3 = await elapsedNow()
     expect(at3).toBeGreaterThan(-0.05)

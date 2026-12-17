@@ -300,16 +300,8 @@ test('a scene clock reads the frame instant, not the first frame shown', async (
     engine.isScene = true
     const dsl = 'search synth\nscene(camera(fov: 60), mesh("sphere")).out(o0)'
     assert.equal((await pr.load(dsl)).success, true)
-
-    // A clip first shown part way through its loop — scrubbed into, or
-    // exported from the middle — must render the instant its phase names, not
-    // zero. The engine anchors its scene clock at the first frame it ticks, so
-    // a host that leaves it there offsets every frame by the phase it started
-    // at: the same frame would then differ between a scrub and an export.
     await pr.renderAt(0.75, { loopSeconds: 4 })
     assert.equal(engine.clock.elapsed, 3, 'a 0.75 phase of a 4 s loop is 3 s into the scene')
-
-    // Frames can come in any order: the clock reads the phase it is handed.
     await pr.renderAt(0.25, { loopSeconds: 4 })
     assert.equal(engine.clock.elapsed, 1, 'a later frame at 0.25 is 1 s into the scene')
     await pr.renderAt(0.75, { loopSeconds: 4 })
