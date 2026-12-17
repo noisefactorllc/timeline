@@ -84,6 +84,11 @@ export class ProgramRenderer {
 
     /** Compile a program. Resolves to {success, error}. */
     async load(dsl) {
+        // A disposed renderer has released its canvas and its WebGL2 context.
+        // Compiling again would make the engine rebuild a pipeline on a fresh
+        // canvas, taking a context that the pool no longer counts, so a late
+        // load (a compile that outlived its entry) must not start one.
+        if (this.disposed) return { success: false, error: 'The renderer was disposed' }
         this.status = 'compiling'
         this.error = null
         try {
@@ -109,6 +114,11 @@ export class ProgramRenderer {
 
     get ready() {
         return this.status === 'ready'
+    }
+
+    /** True once dispose() released this renderer's canvas and context. */
+    get disposed() {
+        return this.status === 'disposed'
     }
 
     /**
@@ -171,6 +181,7 @@ export class ProgramRenderer {
      * engine made render() async for scenes in release 1.5.
      */
     renderAt(phase, { seek = false } = {}) {
+        if (this.disposed) return null
         if (this.status !== 'ready' && !this.dsl) return null
         if (seek || this._lastPhase === null) this._renderer.syncTime(phase)
         const done = this._renderer.render(phase)
@@ -200,6 +211,9 @@ export class ProgramRenderer {
     }
 
     async dispose() {
+        // Mark it disposed before the engine tears the context down, so a load
+        // that starts meanwhile refuses instead of compiling on a dying canvas.
+        this.status = 'disposed'
         try {
             await this._renderer.dispose?.({ loseContext: true, resetCanvas: true })
         } catch { /* already gone */ }
