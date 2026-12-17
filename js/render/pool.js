@@ -16,12 +16,26 @@ import { ProgramRenderer } from './programRenderer.js'
 const FIRST_RETRY_MS = 400
 const MAX_RETRY_MS = 5000
 
+/**
+ * A compile whose engine call never returns holds the whole queue: every
+ * later program waits behind it, the frame that needs it never settles and
+ * the preview freezes with no error. Bound the call, and drop that entry on
+ * a timeout so the next frame compiles the program on a fresh renderer.
+ */
+const COMPILE_TIMEOUT_MS = 60_000
+
+/** Marks the timeout that wins the race in `_load`. */
+const STALLED = Symbol('stalled')
+
+const errorText = err => err?.message || String(err || 'Compile failed')
+
 export class RendererPool {
-    constructor({ capacity = 12, width, height, audioState }) {
+    constructor({ capacity = 12, width, height, audioState, compileTimeoutMs = COMPILE_TIMEOUT_MS }) {
         this.capacity = capacity
         this.width = width
         this.height = height
         this.audioState = audioState
+        this.compileTimeoutMs = compileTimeoutMs
         this.entries = new Map()
         this.frame = 0
         this.dslErrors = new Map()
@@ -142,7 +156,7 @@ export class RendererPool {
                 continue
             }
             const dsl = entry.wanted
-            const result = await entry.renderer.load(dsl)
+            const result = await this._load(entry, dsl)
             if (result.success) {
                 entry.compiled = dsl
                 entry.failed = undefined
@@ -160,6 +174,29 @@ export class RendererPool {
             for (const fn of this.compiledListeners) fn(entry, result)
         }
         this._busy = false
+    }
+
+    /**
+     * One renderer's compile, bounded. A load that never returns would keep
+     * the queue busy forever, so it loses the race, its entry leaves the pool
+     * and the next frame asks again on a fresh renderer. The abandoned load
+     * still finishes in the background; its renderer is disposed then, and
+     * its result is ignored because the entry is no longer the pool's.
+     */
+    async _load(entry, dsl) {
+        const run = Promise.resolve()
+            .then(() => entry.renderer.load(dsl))
+            .then(result => result, err => ({ success: false, error: errorText(err) }))
+        let timer
+        const expired = new Promise(resolve => {
+            timer = setTimeout(resolve, this.compileTimeoutMs, STALLED)
+        })
+        const result = await Promise.race([run, expired])
+        clearTimeout(timer)
+        if (result !== STALLED) return result
+        if (this.entries.get(entry.key) === entry) this.entries.delete(entry.key)
+        run.then(() => entry.renderer.dispose().catch(() => {}))
+        return { success: false, error: 'The program did not finish compiling. It is compiled again the next time it is shown.' }
     }
 
     /** Wait until an entry has compiled what it was last asked for. */

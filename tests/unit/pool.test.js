@@ -171,6 +171,31 @@ test('a replacement that fails keeps the prior program drawing and is asked agai
     assert.equal(pool.errorFor(replacement), null)
 })
 
+// A compile whose engine call never returns used to hold the queue: the pool
+// stayed busy forever, so every later program waited behind it, the frame that
+// needed it never settled and the preview froze with no error. The pool bounds
+// the call, drops that renderer and compiles the program again on a fresh one.
+test('a compile that never returns does not hold the queue or the frame', async () => {
+    const pool = new RendererPool({ capacity: 3, width: 16, height: 9, compileTimeoutMs: 50 })
+    pool.beginFrame()
+    const stalled = pool.acquire('slow', 'dsl hold')
+    await idle(pool)
+    assert.equal(pool.isReady(stalled), false, 'a stalled compile must not count as ready')
+    assert.match(pool.errorFor('dsl hold'), /did not finish compiling/)
+    assert.equal(pool.entries.has('slow'), false, 'the stalled renderer must leave the pool')
+
+    // A later program still compiles, and the frame that needs the program
+    // asks for it again on a different renderer.
+    pool.beginFrame()
+    const other = pool.acquire('other', 'dsl other')
+    await idle(pool)
+    assert.equal(other.compiled, 'dsl other', 'a stalled compile held the queue')
+    const again = pool.acquire('slow', 'dsl slow')
+    assert.notEqual(again, stalled)
+    await idle(pool)
+    assert.equal(again.compiled, 'dsl slow', 'the program was never compiled again')
+})
+
 test('a program requested during a retry window is the one that compiles', async () => {
     const pool = new RendererPool({ capacity: 4, width: 16, height: 9 })
     pool.beginFrame()
