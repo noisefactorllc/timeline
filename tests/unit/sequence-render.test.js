@@ -249,3 +249,79 @@ test('a preview frame the engine never finishes is dropped, not awaited forever'
     const next = await seqRenderer.renderFrame(seq, 0.8)
     assert.equal(next.missing, 0, 'the preview renders again')
 })
+
+/** The engine a pool entry renders through. */
+function engineOf(pool, key) {
+    const entry = pool.entries.get(key)
+    return created.find(e => e.canvas === entry?.renderer.canvas) || null
+}
+
+test('a program clip tells the engine the loop its phase wraps on', async () => {
+    const pool = new RendererPool({ capacity: 4, width: 320, height: 180 })
+    const seq = sequence()
+    seq.tracks[0].clips[0].loop = 4
+    seq.tracks[0].clips[0].duration = 4
+    const seqRenderer = new SequenceRenderer({
+        pool,
+        audio: { feed() {} },
+        getProject: () => ({ sequences: {} }),
+        graphics: null,
+    })
+
+    await seqRenderer.renderFrameExact(seq, 1.5)
+    const engine = engineOf(pool, 'root/p1')
+    // The engine's scene clock spans its loop duration, 10 s unless a host
+    // sets another, and a scene renderer reads that clock as its time. The
+    // phase wraps on the clip's loop, so the clock must span the same loop.
+    assert.equal(engine.loopDuration, 4, 'the engine clock spans the clip loop')
+    assert.equal(engine.phase, 0.375, 'the phase is the local time within that loop')
+})
+
+test('a post chain tells the engine the loop its phase wraps on', async () => {
+    const pool = new RendererPool({ capacity: 4, width: 320, height: 180 })
+    const seq = sequence()
+    seq.post = { enabled: true, dsl: 'osc().out(o0)', loop: 2 }
+    const seqRenderer = new SequenceRenderer({
+        pool,
+        audio: { feed() {} },
+        getProject: () => ({ sequences: {} }),
+        graphics: null,
+    })
+
+    await seqRenderer.renderFrameExact(seq, 3)
+    const engine = engineOf(pool, 'root/post')
+    assert.equal(engine.loopDuration, 2, 'the engine clock spans the post loop')
+    assert.equal(engine.phase, 0.5, 'the phase is the time within that loop')
+})
+
+test('a reloaded program sends its loop again before it renders', async () => {
+    const pr = new ProgramRenderer({ width: 64, height: 36 })
+    const engine = created[created.length - 1]
+    assert.equal((await pr.load('osc().out(o0)')).success, true)
+    await pr.renderAt(0.25, { loopSeconds: 4 })
+    // A compile may rebuild the engine's state, so a second load at the same
+    // loop must send it again rather than trust the value it cached before.
+    assert.equal((await pr.load('osc().out(o0)')).success, true)
+    await pr.renderAt(0.5, { loopSeconds: 4 })
+    assert.deepEqual(engine.loopHistory, [4, 4], 'each load is followed by its loop')
+})
+
+test('a transition tells the engine the loop its phase wraps on', async () => {
+    const pool = new RendererPool({ capacity: 6, width: 320, height: 180 })
+    const seq = sequence()
+    const clip = (id, start) => ({ id, type: 'program', dsl: 'osc().out(o0)', start, duration: 2, offset: 0, loop: 8 })
+    seq.tracks[0].clips = [clip('a', 0), clip('b', 2)]
+    seq.tracks[0].transitions = [{ id: 't1', from: 'a', to: 'b', duration: 1, dsl: 'osc().out(o0)' }]
+    const seqRenderer = new SequenceRenderer({
+        pool,
+        audio: { feed() {} },
+        getProject: () => ({ sequences: {} }),
+        graphics: null,
+    })
+
+    // The transition spans 1.5 s to 2.5 s; its phase runs over that span.
+    await seqRenderer.renderFrameExact(seq, 2)
+    const engine = engineOf(pool, 'root/t1')
+    assert.equal(engine.loopDuration, 1, 'the engine clock spans the transition')
+    assert.equal(engine.phase, 0.5, 'the phase is the progress through the transition')
+})

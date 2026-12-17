@@ -73,6 +73,13 @@ export class CanvasRenderer {
         this.syncedPhase = phase
     }
 
+    /** The engine's scene clock covers this many seconds of one phase wrap. */
+    setLoopDuration(seconds) {
+        this.loopDuration = seconds
+        if (!this.loopHistory) this.loopHistory = []
+        this.loopHistory.push(seconds)
+    }
+
     resize() {}
 
     async dispose() {}

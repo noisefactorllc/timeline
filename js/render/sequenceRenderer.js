@@ -291,7 +291,7 @@ export class SequenceRenderer {
         const activated = this.pool.touch(entry)
         if (activated) entry.renderer.resetState()
         if (entry.renderer.mediaSteps.length && below) entry.renderer.setInputs([below()])
-        await this._render(entry, loopPhase(localTime, clip.loop), { seek: ctx.seek || activated })
+        await this._render(entry, loopPhase(localTime, clip.loop), { seek: ctx.seek || activated, loopSeconds: clip.loop })
         return entry.renderer.canvas
     }
 
@@ -374,7 +374,7 @@ export class SequenceRenderer {
             }
             this.pool.touch(entry)
             entry.renderer.setInputs([srcA, srcB])
-            await this._render(entry, Math.min(progress, 0.99999), { seek: true })
+            await this._render(entry, Math.min(progress, 0.99999), { seek: true, loopSeconds: transition.duration })
             drawn.push({ canvas: entry.renderer.canvas, opacity, blend })
         }
 
@@ -391,7 +391,7 @@ export class SequenceRenderer {
             if (entry) {
                 const activated = this.pool.touch(entry)
                 entry.renderer.setInputs([comp.canvas])
-                await this._render(entry, loopPhase(t, seq.post.loop || 8), { seek: ctx.seek || activated })
+                await this._render(entry, loopPhase(t, seq.post.loop || 8), { seek: ctx.seek || activated, loopSeconds: seq.post.loop || 8 })
                 return entry.renderer.canvas
             }
         }

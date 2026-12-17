@@ -8,6 +8,7 @@
 
 import { TRANSITIONS, POST_PRESETS } from '../data/presets.js'
 import { STARTER_PROGRAMS } from '../data/demoProject.js'
+import { DEFAULT_CLIP_LOOP } from '../model/project.js'
 import { formatTimecode } from '../model/time.js'
 import { setTooltip } from './tooltips.js'
 
@@ -151,7 +152,9 @@ export class LibraryView {
             if (e.key === 'Enter') this.actions.addPayloadAtPlayhead({ kind: 'program', name: p.name, dsl: p.dsl, tint: p.tint })
         })
         card._loadThumb = async () => {
-            const bmp = await this.thumbs.request(p.dsl, 0.3, { priority: 3 })
+            // A library program carries no loop of its own, so its card renders
+            // at the loop a clip dropped from it gets.
+            const bmp = await this.thumbs.request(p.dsl, 0.3, { priority: 3, loopSeconds: p.loop ?? DEFAULT_CLIP_LOOP })
             if (!bmp || !card.isConnected) return
             const c = el('canvas')
             c.width = bmp.width

@@ -603,14 +603,14 @@ export class TimelineView {
             const local = clip.offset + Math.min(tMid, clip.duration)
             let phase = loopPhase(local, clip.loop)
             phase = Math.round(phase * 32) / 32 % 1
-            const bmp = this.thumbs.get(clip.dsl, phase)
+            const bmp = this.thumbs.get(clip.dsl, phase, clip.loop)
             const x = xIn - offsetPx
             if (bmp) {
                 g.globalAlpha = 0.92
                 g.drawImage(bmp, x, 0, tileW, h)
                 g.globalAlpha = 1
             } else if (!this.thumbs.hasFailed(clip.dsl)) {
-                this.thumbs.request(clip.dsl, phase, { priority: 1 })
+                this.thumbs.request(clip.dsl, phase, { priority: 1, loopSeconds: clip.loop })
             }
         }
     }

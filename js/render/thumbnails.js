@@ -45,12 +45,15 @@ export class Thumbnails {
         return () => this.listeners.delete(fn)
     }
 
-    key(dsl, phase) {
-        return `a2:${hashString(dsl)}:${Math.round(phase * 1000)}`
+    key(dsl, phase, loopSeconds = null) {
+        // The engine's scene clock spans the loop a program renders at, so a
+        // thumbnail of the same program at the same phase differs by loop.
+        const loop = loopSeconds > 0 ? `:${loopSeconds}` : ''
+        return `a2:${hashString(dsl)}:${Math.round(phase * 1000)}${loop}`
     }
 
-    get(dsl, phase) {
-        return this.cache.get(this.key(dsl, phase)) || null
+    get(dsl, phase, loopSeconds = null) {
+        return this.cache.get(this.key(dsl, phase, loopSeconds)) || null
     }
 
     hasFailed(dsl) {
@@ -58,8 +61,8 @@ export class Thumbnails {
     }
 
     /** Ask for a thumbnail; resolves to an ImageBitmap, or null when the program fails. */
-    request(dsl, phase, { priority = 1 } = {}) {
-        const key = this.key(dsl, phase)
+    request(dsl, phase, { priority = 1, loopSeconds = null } = {}) {
+        const key = this.key(dsl, phase, loopSeconds)
         if (this.cache.has(key)) return Promise.resolve(this.cache.get(key))
         if (this.failed.has(hashString(dsl))) return Promise.resolve(null)
         if (!this.waiters.has(key)) {
@@ -69,7 +72,7 @@ export class Thumbnails {
                     this._finish(key, bitmap)
                     return
                 }
-                this.queue.push({ key, dsl, phase, priority })
+                this.queue.push({ key, dsl, phase, priority, loopSeconds })
                 this.queue.sort((a, b) => a.priority - b.priority)
                 this._run()
             })
@@ -116,8 +119,8 @@ export class Thumbnails {
                     continue
                 }
                 const head = this.queue[0]
-                const batch = this.queue.filter(item => item.dsl === head.dsl)
-                this.queue = this.queue.filter(item => item.dsl !== head.dsl)
+                const batch = this.queue.filter(item => item.dsl === head.dsl && item.loopSeconds === head.loopSeconds)
+                this.queue = this.queue.filter(item => item.dsl !== head.dsl || item.loopSeconds !== head.loopSeconds)
                 const result = this.renderer.dsl === head.dsl ? { success: true } : await this.renderer.load(head.dsl)
                 if (!result.success) {
                     this.failed.add(hashString(head.dsl))
@@ -131,7 +134,7 @@ export class Thumbnails {
                         // Awaited: a scene() program spans awaits inside the
                         // engine's render, and the capture must read the
                         // settled frame, not the one before it.
-                        await this.renderer.renderAt(p - Math.floor(p), { seek: i === SETTLE_FRAMES })
+                        await this.renderer.renderAt(p - Math.floor(p), { seek: i === SETTLE_FRAMES, loopSeconds: item.loopSeconds })
                     }
                     let bitmap = null
                     try {

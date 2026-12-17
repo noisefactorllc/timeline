@@ -63,6 +63,7 @@ export class ProgramRenderer {
         })
         this._audioState = audioState
         this._ready = null
+        this._loopSeconds = null
     }
 
     async _init() {
@@ -102,6 +103,9 @@ export class ProgramRenderer {
             this.mediaSteps = this._renderer.getMediaSteps?.() || []
             this._sizes = []
             this.dsl = dsl
+            // A compile may rebuild the engine's state, so the loop is sent
+            // again on the next render rather than assumed to have survived.
+            this._loopSeconds = null
             this.status = 'ready'
             this._lastPhase = null
             return { success: true }
@@ -180,9 +184,19 @@ export class ProgramRenderer {
      * the promise before they composite, snapshot or export the canvas. The
      * engine made render() async for scenes in release 1.5.
      */
-    renderAt(phase, { seek = false } = {}) {
+    renderAt(phase, { seek = false, loopSeconds = null } = {}) {
         if (this.disposed) return null
         if (this.status !== 'ready' && !this.dsl) return null
+        // The engine scales a scene() program's clock by its loop duration,
+        // which is 10 s until a host sets another, and the scene renderer
+        // reads that clock as its time. The phase wraps on the clip's loop,
+        // so the engine's clock must cover the same span or a scene runs its
+        // time at the wrong rate. A 2D program reads the phase itself and
+        // does not use the clock.
+        if (loopSeconds > 0 && loopSeconds !== this._loopSeconds) {
+            this._loopSeconds = loopSeconds
+            this._renderer.setLoopDuration?.(loopSeconds)
+        }
         if (seek || this._lastPhase === null) this._renderer.syncTime(phase)
         const done = this._renderer.render(phase)
         this._lastPhase = phase

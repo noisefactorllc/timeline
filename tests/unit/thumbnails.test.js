@@ -51,3 +51,21 @@ test('a thumbnail captures the settled frame of an async render', async () => {
     assert.equal(bitmap.present, true, 'the capture read the settled frame, not the one before it')
     assert.equal(engine.phase, 0.5, 'the capture rendered the requested phase')
 })
+
+test('a thumbnail renders at the loop its phase wraps on, and caches by loop', async () => {
+    const thumbs = new Thumbnails({ AudioState })
+    const dsl = 'search synth\nscene(camera(fov: 60), mesh("sphere")).out(o0)'
+    await thumbs.request(dsl, 0.5, { loopSeconds: 3 })
+    const first = created[created.length - 1]
+    // A scene renderer reads the engine's clock as its time, and that clock
+    // spans the loop, so the capture must render at the clip's loop.
+    assert.equal(first.loopDuration, 3, 'the capture rendered at the clip loop')
+
+    // The same program at the same phase under another loop is another
+    // picture, so it is another cache entry and renders at that loop.
+    assert.equal(thumbs.get(dsl, 0.5, 3), thumbs.get(dsl, 0.5, 3), 'the same loop hits the cache')
+    await thumbs.request(dsl, 0.5, { loopSeconds: 8 })
+    const second = created[created.length - 1]
+    assert.equal(second.loopDuration, 8, 'the capture rendered at the second loop')
+    assert.notEqual(thumbs.get(dsl, 0.5, 3), thumbs.get(dsl, 0.5, 8), 'each loop holds its own thumbnail')
+})

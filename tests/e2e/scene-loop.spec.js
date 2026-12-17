@@ -1,0 +1,56 @@
+import { test, expect } from '@playwright/test'
+import { boot, settleAt } from './helpers.js'
+
+// A scene() program renders through the engine's scene clock, and that clock
+// spans the engine's loop duration, which is 10 s until a host sets another.
+// The timeline renders a clip at a phase of its own loop, so a clip whose loop
+// is not 10 s would run a scene's time at the wrong rate: a 3 s clip loop would
+// advance the scene 3.33 s per second of timeline time.
+const SCENE = [
+    'search synth',
+    'scene(camera(fov: 60), mesh("sphere")).write(o0)',
+    'render(o0)',
+].join('\n')
+
+test('a scene() program runs its clock on the clip loop, not the engine default', async ({ page }) => {
+    const errors = await boot(page, { demo: false })
+    await page.evaluate(dsl => {
+        const tl = window.__timeline
+        tl.store.edit('program', s => {
+            const track = tl.edits.addTrack(s, 'visual')
+            tl.edits.insertClip(track, tl.model.createProgramClip({ start: 0, duration: 6, dsl, loop: 3 }))
+        })
+    }, SCENE)
+    await settleAt(page, 1)
+
+    const state = () => page.evaluate(() => {
+        const tl = window.__timeline
+        const scene = [...tl.pool.entries.values()].find(e => (e.renderer.dsl || '').includes('scene('))
+        const post = [...tl.pool.entries.values()].find(e => e.key === 'root/post')
+        const engine = scene?.renderer._renderer
+        return {
+            loopDuration: engine?.loopDuration ?? null,
+            hasSetter: typeof engine?.setLoopDuration === 'function',
+            isScene: engine?.isScene ?? false,
+            elapsed: engine?.clock?.elapsed ?? null,
+            postLoop: post?.renderer._renderer?.loopDuration ?? null,
+        }
+    })
+
+    const at1 = await state()
+    expect(errors).toEqual([])
+    expect(at1.hasSetter).toBe(true)
+    expect(at1.isScene).toBe(true)
+    expect(at1.loopDuration).toBe(3)
+    expect(at1.postLoop).toBe(8)
+
+    await settleAt(page, 2)
+    const at2 = await state()
+    const delta = at2.elapsed - at1.elapsed
+    console.log(`scene clock: loop ${at1.loopDuration} s, advanced ${delta} s over one second of timeline time`)
+    // One second of timeline time is one third of the 3 s loop, so the scene
+    // clock must advance exactly one second. On the engine's 10 s default it
+    // would advance 3.33 s.
+    expect(delta).toBeGreaterThan(0.9)
+    expect(delta).toBeLessThan(1.1)
+})

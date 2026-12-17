@@ -17,6 +17,9 @@
 
 export const SCHEMA_VERSION = 1
 
+/** The loop a program clip gets when its project does not name one. */
+export const DEFAULT_CLIP_LOOP = 8
+
 export function uid(prefix = 'id') {
     const rand = globalThis.crypto?.randomUUID
         ? globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 12)
@@ -154,7 +157,7 @@ export function createProgramClip({
     start = 0,
     duration = 8,
     dsl = DEFAULT_PROGRAM_DSL,
-    loop = 8,
+    loop = DEFAULT_CLIP_LOOP,
     offset = 0,
     tint = null,
     opacity = 1,
