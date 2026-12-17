@@ -127,6 +127,20 @@ The full format, with every field, default and rule, is the JSON schema at https
 - **Ducking:** to sit music under a voice, set `"duck": { "under": "Voice", "depth": -12, "attack": 0.3, "release": 0.75, "hold": 0.5 }` on the music track. The music dips wherever the Voice track is sounding, and gaps shorter than `hold` stay down so pauses do not pump.
 - **Narration and music:** they come from the person, as recordings or files their own tools made. Timeline does not make speech, so place what they give you.
 
+## Segments for a larger video
+
+Timeline can also render pieces for a longer edit that is finished elsewhere, such as a concert film.
+
+- **One clock:** choose one master timeline, usually the main camera file. Write every segment as a start and a length on it. A separate sound recorder has its own clock, so match it to the master near the start and near the end, and correct both the offset and the drift.
+- **One sequence per segment:** start each sequence at 0, and set each audio clip's `offset` to the segment's place in the sound file. When there are many segments, give each a small project with only its own media, because a render loads all of the project's media.
+- **One continuous move:** give every segment the same program and `loop`, and set the clip's `offset` to the segment's start modulo `loop`. Each segment is then a window onto the same long move.
+- **Sound from stems:** put each instrument on its own muted audio track, and read it with `channel: N`. Bring the stems to similar levels first. Render with `--no-audio` when the final edit has its own sound.
+- **Handles:** render a little extra for transitions.
+- **Frame rate:** `fps` is a whole number, and much camera footage is 29.97. Place segments by time, not frame number: 30 and 29.97 differ by one frame every 33 seconds. Convert each segment to the footage's rate in the edit.
+- **Covering a shot:** finish the dissolve to the segment before the footage starts its own transition, or the unwanted shot shows through.
+- **Colour:** set `"post": { "enabled": false }` on the segments. Grade the footage and segments together, then add titles and graphics on top.
+- **Review first:** assemble a short reel with one of each kind of cut, and check its picture and sync. Render the rest after the person approves it.
+
 ## Noisedeck shares
 
 For `https://sharing.noisedeck.app/s/<code>`, keep the code's case and fetch
