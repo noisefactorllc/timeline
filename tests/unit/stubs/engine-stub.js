@@ -11,6 +11,43 @@ export function extractEffectNamesFromDsl() {
     return []
 }
 
+/**
+ * The engine's scene clock, as the scene renderer reads it: `elapsed` is the
+ * seconds from the clock's first tick to the tick it was handed, and a reset
+ * makes the next tick the new start. `delta` clamps a backwards step to zero.
+ */
+export function createClock() {
+    return {
+        elapsed: 0,
+        delta: 0,
+        frame: 0,
+        startTime: null,
+        lastTime: null,
+        tick(timeMs) {
+            if (this.startTime === null) {
+                this.startTime = timeMs
+                this.lastTime = timeMs
+                this.frame = 1
+                this.delta = 0
+                this.elapsed = 0
+                return
+            }
+            const delta = (timeMs - this.lastTime) / 1000
+            this.delta = delta > 0 ? delta : 0
+            this.elapsed = (timeMs - this.startTime) / 1000
+            this.lastTime = timeMs
+            this.frame++
+        },
+        reset() {
+            this.elapsed = 0
+            this.delta = 0
+            this.frame = 0
+            this.startTime = null
+            this.lastTime = null
+        },
+    }
+}
+
 /** Every CanvasRenderer the stub built, so tests can reach the latest one. */
 export const created = []
 
@@ -19,6 +56,11 @@ export class CanvasRenderer {
         this.manifest = { 'test-effect': {} }
         this.pipeline = null
         this.mediaSteps = []
+        // A scene() program has a clock; a 2D program has none, and reads the
+        // phase itself, so only a scene's render advances this one.
+        this.isScene = false
+        this._clock = createClock()
+        this.loopDuration = 10
         this.uploads = []
         this.stepValues = []
         // The engine refuses some sources and reports zero dimensions.
@@ -53,6 +95,11 @@ export class CanvasRenderer {
     }
 
     setAudioState() {}
+
+    /** The scene clock, on a scene() program only. */
+    get clock() {
+        return this.isScene ? this._clock : null
+    }
 
     getMediaSteps() {
         return this.mediaSteps
@@ -91,6 +138,8 @@ export class CanvasRenderer {
     render(phase) {
         this.canvas.present = false
         this.phase = phase
+        // A scene render moves the scene clock to the instant the phase is.
+        if (this.isScene) this._clock.tick(phase * this.loopDuration * 1000)
         if (this.holdRender) return new Promise(() => {})
         return new Promise(resolve => {
             setTimeout(() => {

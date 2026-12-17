@@ -294,6 +294,37 @@ test('a post chain tells the engine the loop its phase wraps on', async () => {
     assert.equal(engine.phase, 0.5, 'the phase is the time within that loop')
 })
 
+test('a scene clock reads the frame instant, not the first frame shown', async () => {
+    const pr = new ProgramRenderer({ width: 64, height: 36 })
+    const engine = created[created.length - 1]
+    engine.isScene = true
+    const dsl = 'search synth\nscene(camera(fov: 60), mesh("sphere")).out(o0)'
+    assert.equal((await pr.load(dsl)).success, true)
+
+    // A clip first shown part way through its loop — scrubbed into, or
+    // exported from the middle — must render the instant its phase names, not
+    // zero. The engine anchors its scene clock at the first frame it ticks, so
+    // a host that leaves it there offsets every frame by the phase it started
+    // at: the same frame would then differ between a scrub and an export.
+    await pr.renderAt(0.75, { loopSeconds: 4 })
+    assert.equal(engine.clock.elapsed, 3, 'a 0.75 phase of a 4 s loop is 3 s into the scene')
+
+    // Frames can come in any order: the clock reads the phase it is handed.
+    await pr.renderAt(0.25, { loopSeconds: 4 })
+    assert.equal(engine.clock.elapsed, 1, 'a later frame at 0.25 is 1 s into the scene')
+    await pr.renderAt(0.75, { loopSeconds: 4 })
+    assert.equal(engine.clock.elapsed, 3, 'the frame at 0.75 renders the same instant again')
+})
+
+test('a 2D program has no scene clock to move', async () => {
+    const pr = new ProgramRenderer({ width: 64, height: 36 })
+    const engine = created[created.length - 1]
+    assert.equal((await pr.load('osc().out(o0)')).success, true)
+    await pr.renderAt(0.75, { loopSeconds: 4 })
+    assert.equal(engine.phase, 0.75, 'the 2D program reads the phase itself')
+    assert.equal(engine.clock, null, 'the engine gives a 2D program no clock')
+})
+
 test('a reloaded program sends its loop again before it renders', async () => {
     const pr = new ProgramRenderer({ width: 64, height: 36 })
     const engine = created[created.length - 1]

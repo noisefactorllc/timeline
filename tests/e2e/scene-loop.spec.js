@@ -54,3 +54,43 @@ test('a scene() program runs its clock on the clip loop, not the engine default'
     expect(delta).toBeGreaterThan(0.9)
     expect(delta).toBeLessThan(1.1)
 })
+
+test('a scene frame renders the instant its phase names, wherever it is first shown', async ({ page }) => {
+    const errors = await boot(page, { demo: false })
+    // Move the playhead inside the clip's span before the clip exists, so the
+    // first frame the scene ever renders is at that phase and not at the start
+    // of its loop. The engine anchors its scene clock at the first frame it
+    // ticks, so a host that leaves it there offsets every frame by that phase:
+    // a scrub into the middle would show the loop start, and the same frame
+    // would not match its export.
+    await page.evaluate(() => window.__timeline.actions.seek(2))
+    await page.evaluate(dsl => {
+        const tl = window.__timeline
+        tl.store.edit('program', s => {
+            const track = tl.edits.addTrack(s, 'visual')
+            tl.edits.insertClip(track, tl.model.createProgramClip({ start: 0, duration: 6, dsl, loop: 3 }))
+        })
+    }, SCENE)
+    await settleAt(page, 2)
+
+    const elapsedNow = () => page.evaluate(() => {
+        const scene = [...window.__timeline.pool.entries.values()].find(e => (e.renderer.dsl || '').includes('scene('))
+        return scene?.renderer._renderer?.clock?.elapsed ?? null
+    })
+
+    const at2 = await elapsedNow()
+    expect(errors).toEqual([])
+    expect(at2).toBeGreaterThan(1.95)
+    expect(at2).toBeLessThan(2.05)
+
+    // Two thirds into a 3 s loop is the loop start; back at 2 s the scene must
+    // read the same instant it did before, in either direction.
+    await settleAt(page, 3)
+    const at3 = await elapsedNow()
+    expect(at3).toBeGreaterThan(-0.05)
+    expect(at3).toBeLessThan(0.05)
+    await settleAt(page, 2)
+    const back = await elapsedNow()
+    expect(back).toBeGreaterThan(1.95)
+    expect(back).toBeLessThan(2.05)
+})
