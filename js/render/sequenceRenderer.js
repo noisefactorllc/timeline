@@ -51,6 +51,16 @@ const COMPOSITE_OPS = {
 
 const ease = x => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, x)))) / 2
 
+/**
+ * How long one preview frame may take. A frame that outlasts this is dropped
+ * rather than awaited: the engine's render for a scene() program can stop
+ * answering, and a frame that is never awaited again would leave the preview
+ * stale for the rest of the session. The bound is far above any frame the
+ * preview draws, including a software-rendered one.
+ */
+const PREVIEW_TIMEOUT_MS = 30_000
+const EXPIRED = Symbol('expired')
+
 export function presentPreviewFrame(request, { draw, onDrawn, setCompiling, onDropped }) {
     return request.then(result => {
         if (!result) {
@@ -87,13 +97,15 @@ export function transitionDsl(transition) {
 }
 
 export class SequenceRenderer {
-    constructor({ pool, audio, getProject, graphics }) {
+    constructor({ pool, audio, getProject, graphics, previewTimeoutMs = PREVIEW_TIMEOUT_MS }) {
         this.pool = pool
         this.audio = audio
         this.getProject = getProject
         this.graphics = graphics
+        this.previewTimeoutMs = previewTimeoutMs
         this.composites = new Map()
         this.lastMissing = 0
+        this.dropped = 0
         this.exporting = false
         this._rendering = null
     }
@@ -122,11 +134,39 @@ export class SequenceRenderer {
      * Render a frame for preview. Programs still compiling are skipped.
      * Returns null, and draws nothing, while another preview frame is in
      * flight; the caller marks the frame dirty and the next tick retries.
+     * A frame the engine does not finish within the bound returns null the
+     * same way, so one stalled render cannot hold the slot.
      */
     renderFrame(seq, t, { seek = false } = {}) {
         if (this._rendering) return Promise.resolve(null)
         const run = this._preview(seq, t, seek)
-        return this._slot(run)
+        return this._slot(this._bounded(run))
+    }
+
+    /**
+     * `run`, or a dropped frame once its bound expires. A preview frame holds
+     * the one-frame slot until it settles, so an engine render that never
+     * answers would stop the preview from ever drawing again. On expiry the
+     * frame is dropped and every renderer's state is reset, so a late write
+     * from the abandoned render cannot pass for the frame that replaces it.
+     */
+    async _bounded(run) {
+        const settled = run.then(result => result, () => null)
+        let timer
+        const expired = new Promise(resolve => { timer = setTimeout(resolve, this.previewTimeoutMs, EXPIRED) })
+        const result = await Promise.race([settled, expired])
+        clearTimeout(timer)
+        if (result !== EXPIRED) return result
+        // The engine did not answer for this frame. Drop its renderer so the
+        // frame that replaces this one compiles a fresh one, instead of waiting
+        // again on a render that no longer returns.
+        const stalled = this._inflight
+        this._inflight = null
+        this.pool.resetAll()
+        if (stalled) this.pool.discard(stalled)
+        this.lastMissing = 0
+        this.dropped++
+        return null
     }
 
     async _preview(seq, t, seek) {
@@ -251,8 +291,18 @@ export class SequenceRenderer {
         const activated = this.pool.touch(entry)
         if (activated) entry.renderer.resetState()
         if (entry.renderer.mediaSteps.length && below) entry.renderer.setInputs([below()])
-        await entry.renderer.renderAt(loopPhase(localTime, clip.loop), { seek: ctx.seek || activated })
+        await this._render(entry, loopPhase(localTime, clip.loop), { seek: ctx.seek || activated })
         return entry.renderer.canvas
+    }
+
+    /** Await one program frame, remembering the renderer it waits on. */
+    async _render(entry, phase, opts) {
+        this._inflight = entry.renderer
+        try {
+            await entry.renderer.renderAt(phase, opts)
+        } finally {
+            if (this._inflight === entry.renderer) this._inflight = null
+        }
     }
 
     /** Paint layers over black into a 2D composite. */
@@ -324,7 +374,7 @@ export class SequenceRenderer {
             }
             this.pool.touch(entry)
             entry.renderer.setInputs([srcA, srcB])
-            await entry.renderer.renderAt(Math.min(progress, 0.99999), { seek: true })
+            await this._render(entry, Math.min(progress, 0.99999), { seek: true })
             drawn.push({ canvas: entry.renderer.canvas, opacity, blend })
         }
 
@@ -341,7 +391,7 @@ export class SequenceRenderer {
             if (entry) {
                 const activated = this.pool.touch(entry)
                 entry.renderer.setInputs([comp.canvas])
-                await entry.renderer.renderAt(loopPhase(t, seq.post.loop || 8), { seek: ctx.seek || activated })
+                await this._render(entry, loopPhase(t, seq.post.loop || 8), { seek: ctx.seek || activated })
                 return entry.renderer.canvas
             }
         }

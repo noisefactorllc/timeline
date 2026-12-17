@@ -21,6 +21,16 @@ import { loadFont, fontStatus, cssFamily, onFontLoaded } from './fonts.js'
 const MOTION_TRAVEL = 0.08
 const MOTION_BLUR = 0.03
 
+/**
+ * Whether the preview must decode before it draws `t`. It must while the frame
+ * on hand is not the one to draw. It must not for a time the reader already
+ * covers: a request reports back through onChange, so asking again after every
+ * draw would keep the preview dirty and it would never settle.
+ */
+export function needsDecode(reader, t) {
+    return !!reader && !reader.covers(t)
+}
+
 /** How an enter or exit motion shapes a graphic; `v` is how far in it is, 0..1. */
 function applyMotion(state, preset, v, side) {
     switch (preset) {
@@ -165,6 +175,11 @@ class VideoReader {
         this.current = (await this.sink.getCanvas(t)) || (await this.sink.getCanvas(this.first))
         this.frames = this.current ? this.sink.canvases(this.current.timestamp + Math.max(this.current.duration, 1e-3) / 2) : null
         return this.current
+    }
+
+    /** Whether the frame on hand already covers `t`. */
+    covers(t) {
+        return this._covers(this.current, t)
     }
 
     /** For the preview: decode toward `t` in the background; `done()` runs when a frame lands. */
@@ -326,7 +341,11 @@ export class GraphicsRenderer {
             const reader = entry?.status === 'ready' ? entry.reader : null
             if (reader) {
                 const t = this._videoTime(clip, localTime, reader)
-                if (!exact) reader.request(t, () => this.onChange())
+                // Ask for a decode only while the frame on hand is not the one
+                // to draw. A request reports back through onChange, so asking
+                // again for a frame that already covers `t` would mark the
+                // preview dirty after every draw and it would never settle.
+                if (!exact && needsDecode(reader, t)) reader.request(t, () => this.onChange())
                 const frame = reader.current
                 if (frame) {
                     const [w, h] = fitSize(clip.fit, reader.width, reader.height, width, height, pixel)

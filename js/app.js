@@ -1446,6 +1446,26 @@ window.__timeline = {
         const f = Math.min(frameAt(store.playhead, seq.fps), Math.max(0, Math.round(seq.duration * seq.fps) - 1))
         return drawing || dirty || lastFrame !== f
     },
+    // Why the preview is not settled: the end-to-end settle wait reports this
+    // when it times out, so a stalled frame names its own cause.
+    frameState() {
+        const seq = store.seq
+        const f = seq ? Math.min(frameAt(store.playhead, seq.fps), Math.max(0, Math.round(seq.duration * seq.fps) - 1)) : null
+        return {
+            drawing,
+            dirty,
+            lastFrame,
+            frame: f,
+            playhead: store.playhead,
+            playing: store.playing,
+            missing: renderer.lastMissing,
+            dropped: renderer.dropped,
+            rendering: !!renderer._rendering,
+            exporting: !!renderer.exporting,
+            entries: [...pool.entries.values()].map(e => `${e.key}:${e.job ? 'job' : e.compiled === e.wanted ? 'ready' : 'stale'}${e.failed ? '/failed' : ''}${e.renderer.contextLost ? '/lost' : ''}`),
+            errors: pool.dslErrors.size,
+        }
+    },
     exportSequence: (settings) => exportSequence({
         seq: store.seq, project: store.project, renderer, pool, audio, settings,
     }),

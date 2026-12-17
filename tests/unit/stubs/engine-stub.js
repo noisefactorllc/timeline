@@ -77,10 +77,14 @@ export class CanvasRenderer {
 
     async dispose() {}
 
+    /** Set to hold a render open, the way an engine render that stops answering does. */
+    holdRender = false
+
     /** One frame whose presentable moment lands after an await, like a scene render. */
     render(phase) {
         this.canvas.present = false
         this.phase = phase
+        if (this.holdRender) return new Promise(() => {})
         return new Promise(resolve => {
             setTimeout(() => {
                 this.canvas.present = true

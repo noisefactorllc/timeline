@@ -202,6 +202,22 @@ export class RendererPool {
         return { success: false, error: 'The program did not finish compiling. It is compiled again the next time it is shown.' }
     }
 
+    /**
+     * Drop the entry that holds `renderer`: a render that stops answering
+     * leaves a renderer the pool must not wait on again, so the next frame
+     * compiles a fresh one. The renderer is released now, not when the
+     * abandoned render settles.
+     */
+    discard(renderer) {
+        for (const [key, entry] of this.entries) {
+            if (entry.renderer !== renderer) continue
+            this.entries.delete(key)
+            entry.renderer.dispose().catch(() => {})
+            return key
+        }
+        return null
+    }
+
     /** Wait until an entry has compiled what it was last asked for. */
     async settle(entry) {
         while (entry.job) await entry.job

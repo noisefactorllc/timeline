@@ -19,13 +19,19 @@ export async function boot(page, { pauseThumbnails = true, demo = true } = {}) {
 }
 
 /** Seek and wait until every layer of the frame has compiled and drawn. */
-export async function settleAt(page, t) {
+export async function settleAt(page, t, { timeout = 180_000 } = {}) {
     await page.evaluate(t => window.__timeline.actions.seek(t), t)
-    await page.waitForFunction(() => {
-        const tl = window.__timeline
-        const busy = [...tl.pool.entries.values()].some(e => e.job)
-        return !busy && tl.renderer.lastMissing === 0 && !tl.previewStale
-    }, null, { timeout: 180_000 })
+    try {
+        await page.waitForFunction(() => {
+            const tl = window.__timeline
+            const busy = [...tl.pool.entries.values()].some(e => e.job)
+            return !busy && tl.renderer.lastMissing === 0 && !tl.previewStale
+        }, null, { timeout })
+    } catch (err) {
+        // Name what stayed unsettled: the pool, the frame loop or the render.
+        const state = await page.evaluate(() => window.__timeline.frameState()).catch(() => null)
+        throw new Error(`the frame at ${t}s never settled: ${JSON.stringify(state)} (${err.message})`)
+    }
     // Two animation frames so the settled frame reaches the monitor.
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
 }

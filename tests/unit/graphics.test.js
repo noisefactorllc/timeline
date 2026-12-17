@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { ease, isEaseName } from '../../js/model/ease.js'
-import { motionAt } from '../../js/render/graphics.js'
+import { motionAt, needsDecode } from '../../js/render/graphics.js'
 import { normalizeProject, mediaKindOf } from '../../js/model/normalize.js'
 import { createTextClip, createMediaClip } from '../../js/model/project.js'
 import { overlayTrack, freeAudioTrack } from '../../js/model/edit.js'
@@ -151,4 +151,20 @@ test('text outline and shadow are optional, validated styles that survive a proj
     const again = normalizeProject(JSON.parse(JSON.stringify(project))).project.sequences.main.tracks[0].clips[1]
     assert.deepEqual(again.outline, styled.outline)
     assert.deepEqual(again.shadow, styled.shadow)
+})
+
+test('the preview decodes only while the frame on hand is not the one to draw', () => {
+    const reader = {
+        current: { timestamp: 1, duration: 1 / 30 },
+        covers(t) {
+            if (!this.current) return false
+            return t >= this.current.timestamp - 1e-6 && t < this.current.timestamp + 1 / 30 - 1e-6
+        },
+    }
+    assert.equal(needsDecode(reader, 1), false, 'a covered time needs no decode')
+    assert.equal(needsDecode(reader, 1.01), false, 'a time inside the same frame needs no decode')
+    assert.equal(needsDecode(reader, 1.5), true, 'another time needs a decode')
+    reader.current = null
+    assert.equal(needsDecode(reader, 1), true, 'a reader with no frame needs a decode')
+    assert.equal(needsDecode(null, 1), false, 'a reader that is not ready is not asked')
 })

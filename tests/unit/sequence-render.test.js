@@ -213,3 +213,39 @@ test('preview drops a frame while another preview frame is in flight', async () 
     const next = await seqRenderer.renderFrame(seq, 0.7)
     assert.equal(next.missing, 0)
 })
+
+test('a preview frame the engine never finishes is dropped, not awaited forever', async () => {
+    const pool = new RendererPool({ capacity: 4, width: 320, height: 180 })
+    const seq = sequence()
+    const seqRenderer = new SequenceRenderer({
+        pool,
+        audio: { feed() {} },
+        getProject: () => ({ sequences: {} }),
+        graphics: null,
+        previewTimeoutMs: 60,
+    })
+
+    await seqRenderer.renderFrame(seq, 0)
+    assert.equal(await pool.settle(pool.entries.get('root/p1')), true, 'the program compiled')
+    const stalled = pool.entries.get('root/p1').renderer
+    const enginesBefore = created.length
+    for (const engine of created) engine.holdRender = true
+
+    const outcome = await Promise.race([
+        seqRenderer.renderFrame(seq, 0.5).then(result => (result === null ? 'dropped' : 'drawn')),
+        new Promise(resolve => setTimeout(resolve, 2000, 'still waiting')),
+    ])
+    assert.equal(outcome, 'dropped', 'a render that never settles drops the frame instead of holding the slot')
+    assert.equal(seqRenderer._rendering, null, 'the one-frame slot is free for the next frame')
+    assert.equal(pool.entries.has('root/p1'), false, 'the stalled renderer left the pool')
+    assert.equal(stalled.disposed, true, 'the stalled renderer released its context')
+
+    // The frame after the dropped one compiles a fresh renderer and renders.
+    for (const engine of created) engine.holdRender = false
+    const compiling = await seqRenderer.renderFrame(seq, 0.7)
+    assert.equal(compiling.missing, 1, 'the frame reports the layer that is still compiling')
+    assert.equal(await pool.settle(pool.entries.get('root/p1')), true, 'the fresh renderer compiled')
+    assert.equal(created.length > enginesBefore, true, 'a fresh engine replaced the stalled one')
+    const next = await seqRenderer.renderFrame(seq, 0.8)
+    assert.equal(next.missing, 0, 'the preview renders again')
+})
