@@ -178,10 +178,10 @@ export class RendererPool {
 
     /**
      * One renderer's compile, bounded. A load that never returns would keep
-     * the queue busy forever, so it loses the race, its entry leaves the pool
-     * and the next frame asks again on a fresh renderer. The abandoned load
-     * still finishes in the background; its renderer is disposed then, and
-     * its result is ignored because the entry is no longer the pool's.
+     * the queue busy forever, so it loses the race: its entry leaves the pool,
+     * its renderer loses its WebGL2 context at once instead of holding one
+     * that the pool no longer counts, and the next frame asks again on a fresh
+     * renderer. A load that rejects counts as a failed compile.
      */
     async _load(entry, dsl) {
         const run = Promise.resolve()
@@ -195,7 +195,10 @@ export class RendererPool {
         clearTimeout(timer)
         if (result !== STALLED) return result
         if (this.entries.get(entry.key) === entry) this.entries.delete(entry.key)
-        run.then(() => entry.renderer.dispose().catch(() => {}))
+        // The load may never return, and its renderer holds a WebGL2 context that
+        // the pool no longer counts against its capacity. Release it now: a
+        // context that waits for a load that never settles is a context leak.
+        entry.renderer.dispose().catch(() => {})
         return { success: false, error: 'The program did not finish compiling. It is compiled again the next time it is shown.' }
     }
 

@@ -183,6 +183,10 @@ test('a compile that never returns does not hold the queue or the frame', async 
     assert.equal(pool.isReady(stalled), false, 'a stalled compile must not count as ready')
     assert.match(pool.errorFor('dsl hold'), /did not finish compiling/)
     assert.equal(pool.entries.has('slow'), false, 'the stalled renderer must leave the pool')
+    // Its context must go at once: a renderer the pool no longer counts that
+    // still holds a WebGL2 context leaks one context per timeout.
+    await new Promise(r => setTimeout(r, 10))
+    assert.equal(stalled.renderer.status, 'disposed', 'the stalled renderer kept its WebGL2 context')
 
     // A later program still compiles, and the frame that needs the program
     // asks for it again on a different renderer.
