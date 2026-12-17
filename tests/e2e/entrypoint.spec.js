@@ -8,7 +8,9 @@ import { spawnSync } from 'node:child_process'
 // strict reporter does not pass it; these tests read the listing itself.
 
 const ENTRY = 'scripts/e2e-tests.mjs'
-const TOTAL = /Total: \d+ tests in \d+ files/
+// Playwright counts in the singular for one: "Total: 1 test in 1 file". A shard
+// can hold one file, so both forms must parse.
+const TOTAL = /Total: \d+ tests? in \d+ files?/
 
 function listSelection(changed) {
     const env = { ...process.env }
@@ -50,7 +52,7 @@ function listShard(index, count) {
     return run.stdout
 }
 
-const testsOf = out => Number(/Total: (\d+) tests/.exec(out.match(TOTAL)[0])[1])
+const testsOf = out => Number(/Total: (\d+) tests?/.exec(out.match(TOTAL)[0])[1])
 const casesOf = out => new Set([...out.matchAll(/› ([^\n]+)$/gm)].map(m => m[1].trim()))
 
 // A shard must cut the tests themselves: a slice of the run's one directory
