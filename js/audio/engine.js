@@ -104,6 +104,7 @@ export class AudioEngine {
         this.playing = false
         this._clock = null
         this._registered = ''
+        this._trackIds = new Set()
         this._channelCount = 0
         this.onMixChanged = null
     }
@@ -152,8 +153,18 @@ export class AudioEngine {
         const signature = seq.audioTracks.map(t => `${t.id}:${t.name}`).join('|')
         if (signature === this._registered) return
         this._registered = signature
-        const count = Math.max(1, seq.audioTracks.length)
-        this.state.registerDefaultChannels?.(count)
+        // A track that left the sequence must stop answering `audio()`. The
+        // engine resolves a device it was told is gone, or a channel it never
+        // registered, to `min`; an entry left registered keeps the values it
+        // last held, so a removed track would keep driving the program.
+        const ids = new Set(seq.audioTracks.map(t => t.id))
+        for (const id of this._trackIds) {
+            if (!ids.has(id)) this.state.disconnectDevice?.(id)
+        }
+        this._trackIds = ids
+        const count = seq.audioTracks.length
+        if (count) this.state.registerDefaultChannels?.(count)
+        else this.state.disconnectDefaultInput?.()
         this._channelCount = count
         for (const track of seq.audioTracks) {
             this.state.registerDevice?.({ id: track.id, name: track.name, channelCount: 1 })

@@ -85,6 +85,35 @@ test('a program that calls audio() renders the music into its output', async ({ 
     expect(meanAbsDiff(withMusic, silenced)).toBeGreaterThan(10)
 })
 
+test('a track that leaves the sequence stops driving audio()', async ({ page }) => {
+    await boot(page)
+    const result = await page.evaluate(() => {
+        const tl = window.__timeline
+        tl.audio.feed(tl.store.seq, 1)
+        const before = tl.audio.state.getDeviceChannelState({ name: 'Drums', channel: 1 })
+        const drums = tl.store.seq.audioTracks.find(t => t.name === 'Drums')
+        tl.store.edit('Remove the drums track', s => {
+            const index = s.audioTracks.findIndex(t => t.id === drums.id)
+            if (index !== -1) s.audioTracks.splice(index, 1)
+        })
+        tl.audio.feed(tl.store.seq, 1)
+        const kept = tl.store.seq.audioTracks[0]
+        return {
+            hadState: !!before,
+            afterIsNull: tl.audio.state.getDeviceChannelState({ name: 'Drums', channel: 1 }) === null,
+            keptResolves: kept ? !!tl.audio.state.getDeviceChannelState({ name: kept.name, channel: 1 }) : null,
+            tracks: tl.store.seq.audioTracks.length,
+            defaultChannels: [1, 2].map(c => tl.audio.state.getDefaultChannelState(c) !== null),
+        }
+    })
+    expect(result.hadState).toBe(true)
+    expect(result.afterIsNull).toBe(true)
+    expect(result.keptResolves).toBe(true)
+    expect(result.tracks).toBeGreaterThan(0)
+    // The remaining track keeps default channel 1; channel 2 has no track.
+    expect(result.defaultChannels).toEqual([true, false])
+})
+
 test('analysis is the same however the playhead got there', async ({ page }) => {
     await boot(page)
     const same = await page.evaluate(() => {

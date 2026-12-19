@@ -19,6 +19,7 @@ const MAP = [
     ['js/render/sequenceRenderer.js', 'tests/unit/sequence-render.test.js'],
     ['js/render/thumbnails.js', 'tests/unit/thumbnails.test.js'],
     ['js/audio/engine.js', 'tests/unit/engine-stop.test.js'],
+    ['js/audio/engine.js', 'tests/unit/engine-tracks.test.js'],
     ['js/model/automation.js', 'tests/unit/automation.test.js'],
     ['js/render/graphics.js', 'tests/unit/graphics.test.js'],
     ['js/model/normalize.js', 'tests/unit/normalize.test.js'],
