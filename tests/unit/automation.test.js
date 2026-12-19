@@ -148,3 +148,13 @@ test('project.json keys and ducking are checked as they are read', () => {
     assert.ok(messages.some(m => m.startsWith('warning: duck.depth must be a number of dB')))
     assert.ok(messages.includes('error: duck.under "Nobody" names no other audio track; it does not duck'))
 })
+
+test('a duck trigger whose media id names an object property gets no buffer', () => {
+    const seq = { id: 'main', duration: 8, fps: 30, tracks: [], audioTracks: [] }
+    const trigger = { id: 'music', name: 'Music', clips: [{ start: 0, duration: 4, mediaId: 'constructor' }] }
+    seq.audioTracks = [trigger, { id: 'vo', name: 'Voice', duck: { under: 'music', gain: 0.3, detect: 'signal' } }]
+    const asked = []
+    const regions = duckRegions(seq, seq.audioTracks[1], media => { asked.push(media); return null }, {})
+    assert.deepEqual(asked.filter(Boolean), [])
+    assert.deepEqual(regions, [[0, 4]])
+})

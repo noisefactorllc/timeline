@@ -19,7 +19,12 @@ const MAP = [
     ['js/render/sequenceRenderer.js', 'tests/unit/sequence-render.test.js'],
     ['js/render/thumbnails.js', 'tests/unit/thumbnails.test.js'],
     ['js/audio/engine.js', 'tests/unit/engine-stop.test.js'],
+    ['js/model/automation.js', 'tests/unit/automation.test.js'],
+    ['js/render/graphics.js', 'tests/unit/graphics.test.js'],
+    ['js/model/normalize.js', 'tests/unit/normalize.test.js'],
+    ['js/model/project.js', 'tests/unit/model.test.js'],
     ['js/audio/startToken.js', 'tests/unit/start-token.test.js'],
+    ['js/store.js', 'tests/unit/store.test.js'],
 ]
 
 const changed = (process.env.NM_CHANGED_FILES || '').split('\n').map(s => s.trim()).filter(Boolean)
@@ -32,7 +37,14 @@ for (const path of changed) {
 }
 // No argument list means Node's default discovery, not "nothing to run", so an
 // empty selection has to fall back to the whole suite explicitly.
-const files = selected.size ? [...selected] : ALL
+// A changed source with no mapped test still needs coverage, so select the
+// whole suite rather than skimming past it.
+let mapped = 0
+for (const path of changed) {
+    if (MAP.some(([source]) => path === source || path.startsWith(`${source}/`))) mapped++
+    else if (/^js\//.test(path)) selected.clear()
+}
+const files = changed.length && mapped < changed.filter(p => /^js\//.test(p)).length ? ALL : (selected.size ? [...selected] : ALL)
 
 const result = spawnSync('node', ['--test', `--test-reporter=${REPORTER}`, ...files], { stdio: 'inherit' })
 process.exit(result.status ?? 1)

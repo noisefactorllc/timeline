@@ -21,6 +21,7 @@
 
 import { ease } from './ease.js'
 import { clipEnd } from './project.js'
+import { ownEntry } from './normalize.js'
 
 /** Properties that can take keys: every visual clip, and gain on audio clips. */
 export const KEYABLE = {
@@ -161,7 +162,7 @@ export function duckRegions(seq, track, getBuffer = null, media = {}) {
     const threshold = track.duck.threshold ?? DUCK_DEFAULTS.threshold
     const bySignal = track.duck.detect !== 'clips' && getBuffer
     const spans = trigger.clips.flatMap(c => {
-        const buffer = bySignal ? getBuffer(media[c.mediaId]) : null
+        const buffer = bySignal ? getBuffer(ownEntry(media, c.mediaId)) : null
         if (buffer) return signalSpans(c, buffer, threshold, seq.duration)
         return [[c.start, Math.min(clipEnd(c), seq.duration)]]
     }).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0])

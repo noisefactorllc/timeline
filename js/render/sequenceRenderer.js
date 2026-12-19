@@ -23,6 +23,7 @@
 
 import { activeLayers, upcoming } from '../model/evaluate.js'
 import { isGraphic } from '../model/project.js'
+import { ownEntry } from '../model/normalize.js'
 import { keyValue } from '../model/automation.js'
 import { loopPhase } from '../model/time.js'
 import { transitionPreset } from '../data/presets.js'
@@ -275,7 +276,7 @@ export class SequenceRenderer {
             return this.graphics.draw(clip, localTime, `${path}/${clip.id}`, width, height, { pixel: width / seq.width, exact: ctx.exact })
         }
         if (clip.type === 'sequence') {
-            const child = this.getProject()?.sequences?.[clip.sequenceId]
+            const child = ownEntry(this.getProject()?.sequences, clip.sequenceId)
             if (!child || depth >= MAX_DEPTH) return null
             const d = child.duration
             let local = localTime

@@ -16,6 +16,7 @@
 import { ease } from '../model/ease.js'
 import { keyValue } from '../model/automation.js'
 import { mediaBlob, mediaKey } from '../audio/media.js'
+import { ownEntry } from '../model/normalize.js'
 import { loadFont, fontStatus, cssFamily, onFontLoaded } from './fonts.js'
 
 const MOTION_TRAVEL = 0.08
@@ -213,7 +214,7 @@ export class GraphicsRenderer {
     }
 
     _media(clip) {
-        return this.getProject()?.media?.[clip.mediaId] || null
+        return ownEntry(this.getProject()?.media || {}, clip.mediaId)
     }
 
     _canvas(key, width, height) {

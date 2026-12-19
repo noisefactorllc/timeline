@@ -5,6 +5,7 @@
  */
 
 import { ProgramRenderer } from './render/programRenderer.js'
+import { ownEntry } from './model/normalize.js'
 import { transitionDsl } from './render/sequenceRenderer.js'
 import { getAudioBuffer } from './audio/media.js'
 import { PREROLL_SECONDS, exportSequence } from './export/exporter.js'
@@ -14,7 +15,7 @@ import { isGraphic } from './model/project.js'
 import { loadFont, fontError } from './render/fonts.js'
 
 function orderedSequences(project) {
-    return project.sequenceOrder.map(id => project.sequences[id]).filter(Boolean)
+    return project.sequenceOrder.map(id => ownEntry(project.sequences, id)).filter(Boolean)
 }
 
 /**
@@ -78,7 +79,7 @@ export async function checkProject({ project, problems = [], audio, graphics }) 
                     }
                     continue
                 }
-                if (seen.has(clip.mediaId) || !project.media[clip.mediaId]) continue
+                if (seen.has(clip.mediaId) || !ownEntry(project.media, clip.mediaId)) continue
                 seen.add(clip.mediaId)
                 const error = await graphics.prepare(clip, clip.offset || 0)
                 if (error) errors.push({ level: 'error', where, message: error })
@@ -120,7 +121,7 @@ export async function checkProject({ project, problems = [], audio, graphics }) 
  */
 export async function renderVideo({ project, renderer, pool, audio, state, sequence, start, end, scale = 1, format = 'mp4', quality = 'high', includeAudio = true }) {
     const seq = Object.values(project.sequences).find(s => s.id === sequence || s.name === sequence)
-        || (sequence ? null : project.sequences[project.mainSequenceId])
+        || (sequence ? null : ownEntry(project.sequences, project.mainSequenceId))
     if (!seq) throw new Error(`There is no sequence "${sequence}"`)
     for (const time of [start, end]) {
         if (Number.isFinite(time) && (time < 0 || time > seq.duration)) throw new Error(`${time} s is outside ${seq.name} (0 to ${seq.duration} s)`)
@@ -154,7 +155,7 @@ export async function renderVideo({ project, renderer, pool, audio, state, seque
  */
 export async function snapshotFrames({ project, renderer, pool, audio, times, sequence, scale = 1 }) {
     const seq = Object.values(project.sequences).find(s => s.id === sequence || s.name === sequence)
-        || (sequence ? null : project.sequences[project.mainSequenceId])
+        || (sequence ? null : ownEntry(project.sequences, project.mainSequenceId))
     if (!seq) throw new Error(`There is no sequence "${sequence}"`)
     const width = Math.max(2, Math.round(seq.width * scale / 2) * 2)
     const height = Math.max(2, Math.round(seq.height * scale / 2) * 2)

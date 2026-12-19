@@ -348,3 +348,22 @@ test('a transition tells the engine the loop its phase wraps on', async () => {
     assert.equal(engine.loopDuration, 1, 'the engine clock spans the transition')
     assert.equal(engine.phase, 0.5, 'the phase is the progress through the transition')
 })
+
+test('a nested sequence clip whose id names an object property renders nothing', async () => {
+    draws.length = 0
+    const pool = new RendererPool({ capacity: 4, width: 320, height: 180 })
+    const seq = sequence()
+    seq.tracks[0].clips = [{
+        id: 'n1', type: 'sequence', sequenceId: 'constructor', start: 0, duration: 1, offset: 0, loopSequence: true,
+    }]
+    const seqRenderer = new SequenceRenderer({
+        pool,
+        audio: { feed() {} },
+        getProject: () => ({ sequences: { main: seq }, media: {} }),
+        graphics: null,
+    })
+    const { canvas, missing } = await seqRenderer.renderFrameExact(seq, 0.5)
+    assert.ok(canvas)
+    assert.equal(missing, 0)
+    assert.deepEqual(draws, [])
+})

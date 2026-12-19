@@ -107,7 +107,7 @@ export class Store {
     }
 
     setActiveSequence(id) {
-        if (!this.project.sequences[id] || id === this.activeSeqId) return
+        if (!Object.hasOwn(this.project.sequences, id) || id === this.activeSeqId) return
         this.activeSeqId = id
         this.clearSelection(false)
         this.emit('project', { reason: 'sequence' })

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { ease, isEaseName } from '../../js/model/ease.js'
-import { motionAt, needsDecode } from '../../js/render/graphics.js'
+import { motionAt, needsDecode, GraphicsRenderer } from '../../js/render/graphics.js'
 import { normalizeProject, mediaKindOf } from '../../js/model/normalize.js'
 import { createTextClip, createMediaClip } from '../../js/model/project.js'
 import { overlayTrack, freeAudioTrack } from '../../js/model/edit.js'
@@ -167,4 +167,11 @@ test('the preview decodes only while the frame on hand is not the one to draw', 
     reader.current = null
     assert.equal(needsDecode(reader, 1), true, 'a reader with no frame needs a decode')
     assert.equal(needsDecode(null, 1), false, 'a reader that is not ready is not asked')
+})
+
+test('a media id that names an object property resolves to no media', () => {
+    const g = new GraphicsRenderer({ getProject: () => ({ media: { still: { id: 'still', kind: 'image' } } }) })
+    assert.equal(g._media({ mediaId: 'constructor' }), null)
+    assert.equal(g._media({ mediaId: '__proto__' }), null)
+    assert.equal(g._media({ mediaId: 'still' }).kind, 'image')
 })

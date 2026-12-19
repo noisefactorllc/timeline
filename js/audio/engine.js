@@ -26,14 +26,14 @@ const TRACK_CURVE_RATE = 1000
 
 const SILENT = silentFrame()
 
-function mixKey(project, seq) {
+export function mixKey(project, seq) {
     return JSON.stringify({
         d: seq.duration,
         t: seq.audioTracks.map(t => ({
             id: t.id, n: t.name, m: t.muted, s: t.solo, g: t.gain, duck: t.duck || null,
             c: t.clips.map(c => [c.mediaId, c.start, c.duration, c.offset, c.gain, c.fadeIn, c.fadeOut, c.keys?.gain || null]),
         })),
-        media: seq.audioTracks.flatMap(t => t.clips.map(c => mediaKey(project.media[c.mediaId]))),
+        media: seq.audioTracks.flatMap(t => t.clips.map(c => mediaKey(ownEntry(project.media, c.mediaId)))),
     })
 }
 
@@ -69,7 +69,7 @@ async function renderTrack(project, seq, track) {
     const rendered = await ctx.startRendering()
     // Ducking follows where the trigger track sounds, so its audio must be decoded first.
     const trigger = track.duck ? duckTrigger(seq, track) : null
-    if (trigger) await Promise.all(trigger.clips.map(c => getAudioBuffer(project.media[c.mediaId]).catch(() => null)))
+    if (trigger) await Promise.all(trigger.clips.map(c => getAudioBuffer(ownEntry(project.media, c.mediaId)).catch(() => null)))
     // Track gain and ducking, interpolated from a fine curve to every sample.
     const curve = trackGainCurve(seq, track, TRACK_CURVE_RATE, cachedAudioBuffer, project.media)
     if (curve) {
