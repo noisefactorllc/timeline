@@ -12,7 +12,6 @@ const ALL = ['tests/unit/**/*.test.js']
 
 /** Changed source path -> the unit tests that exercise it. */
 const MAP = [
-    ['js/app.js', 'tests/unit/sequence-render.test.js'],
     ['js/render/pool.js', 'tests/unit/pool.test.js'],
     ['js/render/programRenderer.js', 'tests/unit/sequence-render.test.js'],
     ['js/render/programRenderer.js', 'tests/unit/thumbnails.test.js'],
