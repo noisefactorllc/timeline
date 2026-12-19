@@ -27,7 +27,7 @@ function listSelection(changed) {
 
 test('a changed spec selects itself', () => {
     const out = listSelection('tests/e2e/audio.spec.js')
-    expect(out).toContain('Total: 5 tests in 1 file')
+    expect(out).toContain('Total: 6 tests in 1 file')
 })
 
 test('the entrypoint selects this spec', () => {
