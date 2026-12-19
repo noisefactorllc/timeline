@@ -30,7 +30,9 @@ for (const path of changed) {
         if (path === source || path.startsWith(`${source}/`)) selected.add(testFile)
     }
 }
-const files = changed.length ? [...selected] : ALL
+// No argument list means Node's default discovery, not "nothing to run", so an
+// empty selection has to fall back to the whole suite explicitly.
+const files = selected.size ? [...selected] : ALL
 
 const result = spawnSync('node', ['--test', `--test-reporter=${REPORTER}`, ...files], { stdio: 'inherit' })
 process.exit(result.status ?? 1)
