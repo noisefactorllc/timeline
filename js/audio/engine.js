@@ -16,6 +16,7 @@
  */
 
 import { AudioAnalyzer, applyFrame, silentFrame } from './analysis.js'
+import { ownEntry } from '../model/normalize.js'
 import { getAudioBuffer, cachedAudioBuffer, mediaKey, SAMPLE_RATE } from './media.js'
 import { clipEnd } from '../model/project.js'
 import { clipGainAt, trackGainCurve, duckTrigger } from '../model/automation.js'
@@ -41,7 +42,7 @@ async function renderTrack(project, seq, track) {
     const ctx = new OfflineAudioContext({ numberOfChannels: 2, length, sampleRate: SAMPLE_RATE })
     let any = false
     for (const clip of track.clips) {
-        const media = project.media[clip.mediaId]
+        const media = ownEntry(project.media, clip.mediaId)
         let buffer = null
         try {
             buffer = await getAudioBuffer(media)

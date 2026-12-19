@@ -265,7 +265,8 @@ export function clipEnd(clip) {
 }
 
 export function getSequence(project, id) {
-    return project?.sequences?.[id] || null
+    const sequences = project?.sequences
+    return sequences && Object.hasOwn(sequences, id) ? sequences[id] : null
 }
 
 export function findClip(seq, clipId) {

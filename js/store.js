@@ -14,6 +14,7 @@
  */
 
 import { History } from './model/history.js'
+import { ownEntry } from './model/normalize.js'
 import { getSequence } from './model/project.js'
 import { saveProject, writePrefs, readPrefs } from './storage/db.js'
 import { clamp } from './model/time.js'
@@ -98,7 +99,7 @@ export class Store {
         clearTimeout(this._saveTimer)
         this._unsaved = false
         this.saveState = 'saved'
-        if (!this.project.sequences[this.activeSeqId]) this.activeSeqId = this.project.mainSequenceId
+        if (!Object.hasOwn(this.project.sequences, this.activeSeqId)) this.activeSeqId = this.project.mainSequenceId
         this._pruneSelection()
         this.emit('project', { reason: 'external' })
         this.emit('selection')
@@ -142,7 +143,7 @@ export class Store {
         const prev = this.history.undo(this.project)
         if (!prev) return
         this.project = prev
-        if (!this.project.sequences[this.activeSeqId]) this.activeSeqId = this.project.mainSequenceId
+        if (!Object.hasOwn(this.project.sequences, this.activeSeqId)) this.activeSeqId = this.project.mainSequenceId
         this._changed('undo')
         this.emit('selection')
     }
@@ -151,7 +152,7 @@ export class Store {
         const next = this.history.redo(this.project)
         if (!next) return
         this.project = next
-        if (!this.project.sequences[this.activeSeqId]) this.activeSeqId = this.project.mainSequenceId
+        if (!Object.hasOwn(this.project.sequences, this.activeSeqId)) this.activeSeqId = this.project.mainSequenceId
         this._changed('redo')
         this.emit('selection')
     }

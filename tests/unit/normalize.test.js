@@ -208,6 +208,56 @@ test('an effect named after an object property is reported and not kept', () => 
     assert.match(problems[0].message, /built-in object property/)
 })
 
+test('a media name that is an object property is kept as an own entry', () => {
+    const { project, problems } = normalizeProject(minimal({
+        media: {
+            ['__proto__']: { path: 'media/a.png' },
+            constructor: { path: 'media/b.png' },
+            still: { path: 'media/c.png' },
+        },
+    }))
+    assert.deepEqual(Object.keys(project.media).sort(), ['__proto__', 'constructor', 'still'].sort())
+    assert.equal(Object.getPrototypeOf(project.media), Object.prototype)
+    assert.equal(project.media['__proto__'].path, 'media/a.png')
+    assert.equal(project.media.constructor.kind, 'image')
+    assert.deepEqual(problems, [])
+})
+
+test('a sequence name that is an object property is kept as an own entry', () => {
+    const { project, problems } = normalizeProject({
+        mainSequenceId: 'constructor',
+        sequences: {
+            ['__proto__']: { duration: 4, tracks: [] },
+            constructor: { duration: 8, tracks: [] },
+        },
+    })
+    assert.deepEqual(Object.keys(project.sequences).sort(), ['__proto__', 'constructor'].sort())
+    assert.equal(Object.getPrototypeOf(project.sequences), Object.prototype)
+    assert.equal(project.mainSequenceId, 'constructor')
+    assert.equal(project.sequences.constructor.duration, 8)
+    assert.deepEqual(problems, [])
+})
+
+test('a main sequence id that names nothing falls back to the first sequence', () => {
+    const { project, problems } = normalizeProject(minimal({ mainSequenceId: 'constructor' }))
+    assert.equal(project.mainSequenceId, 'main')
+    assert.match(problems[0].message, /names no sequence/)
+})
+
+test('an audio clip whose media id is an object property names nothing', () => {
+    const { problems } = normalizeProject(minimal({
+        sequences: {
+            main: {
+                duration: 8,
+                tracks: [],
+                audioTracks: [{ clips: [{ start: 0, duration: 4, mediaId: 'constructor' }] }],
+            },
+        },
+    }))
+    assert.deepEqual(problems.map(p => p.where), ['main › A1 › "constructor"'])
+    assert.match(problems[0].message, /names nothing under "media"/)
+})
+
 test('files Timeline cannot open are refused with a reason', () => {
     assert.throws(() => normalizeProject([]), /JSON object/)
     assert.throws(() => normalizeProject({ schema: 99, sequences: { a: {} } }), /schema 99/)

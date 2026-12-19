@@ -10,6 +10,7 @@
  */
 
 import { dslTokenizer } from 'handfish'
+import { ownEntry } from '../model/normalize.js'
 import { findClip, findTransition, BLEND_MODES, FIT_MODES, MOTION_PRESETS, TEXT_ALIGN, TEXT_DEFAULTS, TEXT_OUTLINE_DEFAULTS, TEXT_SHADOW_DEFAULTS } from '../model/project.js'
 import { EASE_NAMES, EASE_DIRECTIONS } from '../model/ease.js'
 import { keyValue, keyAt, setKey, removeKey, keyTimes, DUCK_DEFAULTS, DEFAULT_KEY_EASE, gainToDb, dbToGain } from '../model/automation.js'
@@ -656,7 +657,7 @@ export class InspectorView {
     _buildMedia(target, body) {
         const { clip } = target
         const id = clip.id
-        const media = this.store.project.media[clip.mediaId]
+        const media = ownEntry(this.store.project.media, clip.mediaId)
         const head = this._head(clip.type === 'video' ? 'movie' : 'image', clip.name, { editable: name => this._editClip(id, 'Rename clip', c => { c.name = name }) })
         const get = key => () => findClip(this.store.seq, id)?.clip[key] ?? 0
         const about = media ? [media.name, media.width ? `${media.width}×${media.height}` : '', clip.type === 'video' ? formatTimecode(media.duration || 0, this.store.seq.fps) : ''].filter(Boolean).join('  ') : 'The media for this clip is missing'
@@ -685,7 +686,7 @@ export class InspectorView {
         const project = this.store.project
         const options = project.sequenceOrder
             .filter(sid => sid !== this.store.seq.id)
-            .map(sid => [sid, project.sequences[sid].name])
+            .map(sid => [sid, ownEntry(project.sequences, sid)?.name])
         const get = key => () => findClip(this.store.seq, id)?.clip[key] ?? 0
         const open = el('button', 'tl-button', { type: 'button' })
         open.append(icon('open_in_new'), document.createTextNode('Open sequence'))

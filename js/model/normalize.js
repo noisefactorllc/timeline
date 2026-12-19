@@ -21,13 +21,24 @@ import { ADJACENT_EPS, transitionSpan } from './evaluate.js'
 import { isEaseName } from './ease.js'
 import { KEYABLE, DUCK_DEFAULTS, DUCK_DETECT } from './automation.js'
 
-/** Names an effect cannot take: the engine refuses a func named after an Object.prototype property, and assigning one to the effect table would set its prototype instead of an entry. */
-const RESERVED_EFFECT_NAMES = new Set([...Object.getOwnPropertyNames(Object.prototype), 'prototype'])
+/** Names a table cannot take: the engine refuses a func named after an Object.prototype property, and assigning one to an effect, media or sequence table would set its prototype instead of an entry. */
+const RESERVED_NAMES = new Set([...Object.getOwnPropertyNames(Object.prototype), 'prototype'])
+
+/** Whether a name is a built-in object property name, which the engine reserves. */
+export function isReservedName(name) {
+    return RESERVED_NAMES.has(name)
+}
 
 /** Whether an effect name is a built-in object property name, which the engine reserves. */
-export function isReservedEffectName(func) {
-    return RESERVED_EFFECT_NAMES.has(func)
-}
+export const isReservedEffectName = isReservedName
+
+/** The entry a table holds under this key, or null: an inherited member is not an entry. */
+export const ownEntry = (table, key) => (Object.hasOwn(table, key) ? table[key] : null)
+
+/** Add an own entry under any name, including __proto__, which plain assignment would take as the table's prototype. */
+export const setEntry = (table, key, value) => Object.defineProperty(table, key, {
+    value, enumerable: true, writable: true, configurable: true,
+})
 
 /** File extensions Timeline reads, with their kind and MIME type. A .webm is taken as video; its sound still plays from an audio clip. */
 export const MEDIA_TYPES = {
@@ -45,7 +56,7 @@ export const MEDIA_KINDS = ['audio', 'image', 'video']
 export function mediaKindOf(type = '', name = '') {
     const major = String(type).split('/')[0]
     if (MEDIA_KINDS.includes(major)) return major
-    return MEDIA_TYPES[extensionOf(name)]?.[0] || null
+    return ownEntry(MEDIA_TYPES, extensionOf(name))?.[0] || null
 }
 
 const isNumber = v => typeof v === 'number' && Number.isFinite(v)
@@ -91,20 +102,20 @@ export function normalizeProject(raw, { name: fallbackName = 'Untitled project' 
             report('error', `media "${id}"`, 'needs a "path" to a file in the project folder')
         }
         const source = record.path || ''
-        const known = MEDIA_TYPES[extensionOf(source)]
+        const known = ownEntry(MEDIA_TYPES, extensionOf(source))
         record.kind = m.kind || known?.[0] || mediaKindOf(m.type) || 'audio'
         if (!MEDIA_KINDS.includes(record.kind)) report('error', `media "${id}"`, `kind "${record.kind}" is not one of ${MEDIA_KINDS.join(', ')}`)
         else if (source && !known && !m.type) report('warning', `media "${id}"`, `"${source}" is not a file type Timeline knows; it is read as ${record.kind}`)
         record.type = m.type || known?.[1] || `${record.kind}/*`
         record.name = m.name || source.split('/').pop()?.replace(/\.[^.]+$/, '') || id
-        media[id] = record
+        setEntry(media, id, record)
     }
 
     // Custom effects: inline { definition, shaders } or a folder path holding them.
     const effects = {}
     for (const [func, e] of Object.entries(isObject(raw.effects) ? raw.effects : {})) {
         const where = `effect "${func}"`
-        if (RESERVED_EFFECT_NAMES.has(func)) {
+        if (isReservedName(func)) {
             report('error', where, 'its name is a built-in object property name, which the engine reserves')
             continue
         }
@@ -136,16 +147,16 @@ export function normalizeProject(raw, { name: fallbackName = 'Untitled project' 
             report('error', `sequence "${seqId}"`, 'must be an object')
             continue
         }
-        sequences[seqId] = normalizeSequence(seqId, s, media, report)
+        setEntry(sequences, seqId, normalizeSequence(seqId, s, media, report))
     }
     if (!Object.keys(sequences).length) throw new Error('project.json has no usable sequence')
 
     let mainSequenceId = raw.mainSequenceId
-    if (!sequences[mainSequenceId]) {
+    if (!Object.hasOwn(sequences, mainSequenceId)) {
         if (mainSequenceId !== undefined) report('error', 'project', `mainSequenceId "${mainSequenceId}" names no sequence; opening "${Object.keys(sequences)[0]}"`)
         mainSequenceId = Object.keys(sequences)[0]
     }
-    const order = (Array.isArray(raw.sequenceOrder) ? raw.sequenceOrder : []).filter(id => sequences[id])
+    const order = (Array.isArray(raw.sequenceOrder) ? raw.sequenceOrder : []).filter(id => Object.hasOwn(sequences, id))
     for (const id of Object.keys(sequences)) if (!order.includes(id)) order.push(id)
 
     const project = {
@@ -168,7 +179,7 @@ export function normalizeProject(raw, { name: fallbackName = 'Untitled project' 
             track.clips = track.clips.filter(clip => {
                 if (clip.type !== 'sequence') return true
                 const where = `${seq.name} › ${track.name} › "${clip.name}"`
-                if (!sequences[clip.sequenceId]) {
+                if (!Object.hasOwn(sequences, clip.sequenceId)) {
                     report('error', where, `sequenceId "${clip.sequenceId}" names no sequence; the clip was left out`)
                     return false
                 }
@@ -239,7 +250,7 @@ function normalizeSequence(seqId, s, media, report) {
         const clips = (Array.isArray(track.clips) ? track.clips : []).map((c, j) => {
             if (!isObject(c)) return null
             const clipWhere = `${where} › "${c.name || c.mediaId || `clip ${j + 1}`}"`
-            const m = media[c.mediaId]
+            const m = ownEntry(media, c.mediaId)
             if (!m) report('error', clipWhere, `mediaId "${c.mediaId}" names nothing under "media"; the clip is silent`)
             else if (m.kind === 'image') report('error', clipWhere, `mediaId "${c.mediaId}" is an image; an audio clip plays audio or the sound of a video`)
             const start = isNumber(c.start) && c.start >= 0 ? c.start : 0
@@ -311,7 +322,7 @@ const VISUAL_TYPES = ['program', 'sequence', ...GRAPHIC_TYPES]
 
 function normalizeVisualClip(c, defaultId, where, media, report) {
     if (!isObject(c)) return null
-    const type = c.type || (c.sequenceId ? 'sequence' : c.text !== undefined ? 'text' : c.mediaId ? (media[c.mediaId]?.kind === 'video' ? 'video' : 'image') : 'program')
+    const type = c.type || (c.sequenceId ? 'sequence' : c.text !== undefined ? 'text' : c.mediaId ? (ownEntry(media, c.mediaId)?.kind === 'video' ? 'video' : 'image') : 'program')
     const label = `${where} › "${c.name || defaultId}"`
     if (!VISUAL_TYPES.includes(type)) {
         report('error', label, `type "${type}" is not one of ${VISUAL_TYPES.join(', ')}; the clip was left out`)
@@ -326,7 +337,7 @@ function normalizeVisualClip(c, defaultId, where, media, report) {
         ...normalizeKeys(c.keys, KEYABLE.visual, label, report),
         id: c.id || defaultId,
         type,
-        name: c.name || (type === 'sequence' ? c.sequenceId : type === 'program' ? 'Program' : type === 'text' ? String(c.text ?? 'Text').split('\n')[0].slice(0, 40) : media[c.mediaId]?.name || type),
+        name: c.name || (type === 'sequence' ? c.sequenceId : type === 'program' ? 'Program' : type === 'text' ? String(c.text ?? 'Text').split('\n')[0].slice(0, 40) : ownEntry(media, c.mediaId)?.name || type),
         start: isNumber(c.start) && c.start >= 0 ? c.start : 0,
         duration: isNumber(c.duration) && c.duration > 0 ? c.duration : 4,
         offset: isNumber(c.offset) ? c.offset : 0,
@@ -395,7 +406,7 @@ function normalizeGraphic(clip, c, label, media, report) {
         }
         return
     }
-    const m = media[c.mediaId]
+    const m = ownEntry(media, c.mediaId)
     if (!m) report('error', label, `mediaId "${c.mediaId}" names nothing under "media"; the clip shows nothing`)
     else if (m.kind !== clip.type) report('error', label, `mediaId "${c.mediaId}" is ${m.kind === 'audio' ? 'audio' : `an ${m.kind}`}; a${clip.type === 'image' ? 'n image' : ' video'} clip needs ${clip.type === 'image' ? 'an image' : 'a video'}`)
     if (!FIT_MODES.includes(clip.fit ?? 'contain')) report('warning', label, `fit "${clip.fit}" is not one of ${FIT_MODES.join(', ')}; it uses contain`)

@@ -51,7 +51,7 @@ const [
     model, edits, { frameAt, beatSeconds, barSeconds, clamp },
     { loadProject, listProjects, readPrefs, writePrefs, saveProject, saveFolderHandle, loadFolderHandle },
     { projectToFile, projectFromFile, PROJECT_EXTENSION }, { exportSequence }, { FolderSource, UrlSource },
-    { GraphicsRenderer }, { mediaKindOf, isReservedEffectName }, { parseCaptions, captionClips, isCaptionFile },
+    { GraphicsRenderer }, { mediaKindOf, isReservedEffectName, setEntry, ownEntry }, { parseCaptions, captionClips, isCaptionFile },
     { registerProjectEffects, readEffectZip, zipHoldsEffect, inlineEffects },
     { StartGate },
 ] = await Promise.all(MODULES.map(path => import(path).then(module => {
@@ -416,7 +416,7 @@ const actions = {
             const found = model.findClip(s, clipId)
             if (!found) return false
             found.clip.sequenceId = seqId
-            found.clip.name = p.sequences[seqId]?.name || found.clip.name
+            found.clip.name = ownEntry(p.sequences, seqId)?.name || found.clip.name
         })
     },
 
@@ -440,7 +440,7 @@ const actions = {
                 width: cur.width, height: cur.height, fps: cur.fps, bpm: cur.bpm,
                 duration: barSeconds(cur.bpm, cur.beatsPerBar) * 8, tracks: 2, audioTracks: 0,
             })
-            p.sequences[seq.id] = seq
+            setEntry(p.sequences, seq.id, seq)
             p.sequenceOrder.push(seq.id)
         })
         if (seq) store.setActiveSequence(seq.id)
@@ -470,7 +470,7 @@ const actions = {
                 }
             }
             for (const m of copy.markers) m.id = model.uid('mrk')
-            p.sequences[copy.id] = copy
+            setEntry(p.sequences, copy.id, copy)
             p.sequenceOrder.push(copy.id)
         })
         if (copy) store.setActiveSequence(copy.id)
@@ -526,7 +526,7 @@ const actions = {
         let clip = null
         let extended = false
         store.edit(`Import ${media.kind}`, (s, p) => {
-            p.media[media.id] = media
+            setEntry(p.media, media.id, media)
             // A video longer than the sequence extends the sequence to fit it.
             if (media.kind === 'video' && start + length > s.duration) {
                 s.duration = Math.ceil((start + length) * s.fps) / s.fps
@@ -653,7 +653,7 @@ const actions = {
                 const firstAudio = !seq.audioTracks.some(t => t.clips.length)
                 let extended = false
                 store.edit('Import audio', (s, p) => {
-                    p.media[media.id] = media
+                    setEntry(p.media, media.id, media)
                     let track = s.audioTracks.find(t => t.id === store.selection.track) || s.audioTracks.find(t => !t.clips.length)
                     if (!track) track = edits.addTrack(s, 'audio')
                     // A song longer than the sequence extends the sequence to fit it.
@@ -1252,7 +1252,7 @@ async function prepareAudio({ onProgress } = {}) {
     const seq = store.seq
     if (!seq) return
     const project = store.project
-    const ids = [...new Set(seq.audioTracks.flatMap(t => t.clips.map(c => c.mediaId)))].filter(id => project.media[id])
+    const ids = [...new Set(seq.audioTracks.flatMap(t => t.clips.map(c => c.mediaId)))].filter(id => ownEntry(project.media, id))
     const parts = new Map(ids.map(id => [id, { fraction: 0, received: 0, total: 0 }]))
     const report = extra => {
         let fraction = 0
@@ -1268,7 +1268,7 @@ async function prepareAudio({ onProgress } = {}) {
     report()
     // Decode media first so waveforms can draw while the mix renders.
     const failed = []
-    await Promise.all(ids.map(id => getAudioBuffer(project.media[id], {
+    await Promise.all(ids.map(id => getAudioBuffer(ownEntry(project.media, id), {
         onProgress: p => {
             Object.assign(parts.get(id), p)
             report()

@@ -7,6 +7,7 @@
  */
 
 import { TRANSITIONS, POST_PRESETS } from '../data/presets.js'
+import { ownEntry } from '../model/normalize.js'
 import { STARTER_PROGRAMS } from '../data/demoProject.js'
 import { DEFAULT_CLIP_LOOP } from '../model/project.js'
 import { formatTimecode } from '../model/time.js'
@@ -235,7 +236,7 @@ export class LibraryView {
         buttons.append(add, dup)
         const rows = el('div', 'tl-rows')
         for (const id of project.sequenceOrder) {
-            const s = project.sequences[id]
+            const s = ownEntry(project.sequences, id)
             const tint = s.tracks.flatMap(t => t.clips).find(c => c.tint)?.tint
             const row = this._row({
                 title: s.name,

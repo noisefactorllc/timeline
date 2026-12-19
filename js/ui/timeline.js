@@ -9,6 +9,7 @@
  */
 
 import { clipEnd, findClip, createProgramClip, createSequenceClip, createAudioClip, createMediaClip, wouldCreateCycle, isGraphic } from '../model/project.js'
+import { ownEntry } from '../model/normalize.js'
 import { transitionSpan } from '../model/evaluate.js'
 import { moveClips, trimClip, setTransitionDuration, addTransition, cutNear, insertClip, addMarker } from '../model/edit.js'
 import { formatTimecode, formatRulerLabel, barSeconds, beatSeconds, loopPhase, clamp } from '../model/time.js'
@@ -365,7 +366,7 @@ export class TimelineView {
         if (sel.clips.has(clip.id)) node.classList.add('is-selected')
         if (clip.tint) node.style.setProperty('--tint', clip.tint)
         if (clip.type === 'sequence') {
-            const child = this.store.project.sequences[clip.sequenceId]
+            const child = ownEntry(this.store.project.sequences, clip.sequenceId)
             const tint = child?.tracks.flatMap(t => t.clips).find(c => c.tint)?.tint
             if (tint) node.style.setProperty('--tint', tint)
         }
@@ -617,7 +618,7 @@ export class TimelineView {
 
     /** Pictures of an image or video clip's media along its length. */
     _drawMediaStrip(g, clip, offsetPx, w, h) {
-        const media = this.store.project.media[clip.mediaId]
+        const media = ownEntry(this.store.project.media, clip.mediaId)
         if (!media || !this.graphics) return
         const aspect = media.width && media.height ? media.width / media.height : 16 / 9
         const tileW = Math.max(24, h * aspect)
@@ -641,7 +642,7 @@ export class TimelineView {
     }
 
     _drawWave(g, clip, offsetPx, w, h) {
-        const media = this.store.project.media[clip.mediaId]
+        const media = ownEntry(this.store.project.media, clip.mediaId)
         const buffer = media ? cachedAudioBuffer(media) : null
         const styles = getComputedStyle(this.root)
         g.fillStyle = styles.getPropertyValue('--hf-green').trim() || '#4c8'
@@ -934,10 +935,10 @@ export class TimelineView {
             this.snapEl.hidden = true
             const limits = {}
             if (found.kind === 'audio' || (clip.type === 'video' && !clip.loopVideo)) {
-                const media = this.store.project.media[clip.mediaId]
+                const media = ownEntry(this.store.project.media, clip.mediaId)
                 if (media?.duration) limits.sourceDuration = media.duration
             } else if (clip.type === 'sequence' && clip.loopSequence === false) {
-                const child = this.store.project.sequences[clip.sequenceId]
+                const child = ownEntry(this.store.project.sequences, clip.sequenceId)
                 if (child) limits.sourceDuration = child.duration
             }
             this.store.edit('Trim clip', s => trimClip(s, clip.id, edge, time, limits))
@@ -1217,7 +1218,7 @@ export class TimelineView {
             if (payload.kind === 'program') {
                 clip = createProgramClip({ name: payload.name, dsl: payload.dsl, tint: payload.tint, start: t, duration: bar * 4, loop: bar * 4 })
             } else {
-                const child = this.store.project.sequences[payload.id]
+                const child = ownEntry(this.store.project.sequences, payload.id)
                 clip = createSequenceClip({ sequenceId: payload.id, name: child?.name || 'Sequence', start: t, duration: child?.duration || bar * 4 })
             }
             clip.duration = Math.min(clip.duration, Math.max(1 / seq.fps, seq.duration - t))
@@ -1228,7 +1229,7 @@ export class TimelineView {
             return
         }
         if (payload.kind === 'media' && laneKind === 'video') {
-            const media = this.store.project.media[payload.id]
+            const media = ownEntry(this.store.project.media, payload.id)
             if (!media || (media.kind !== 'image' && media.kind !== 'video')) return
             const length = media.kind === 'video' ? media.duration : bar * 2
             const clip = createMediaClip({ type: media.kind, mediaId: media.id, name: media.name, start: t, duration: Math.max(1 / seq.fps, Math.min(length, seq.duration - t)) })
@@ -1239,7 +1240,7 @@ export class TimelineView {
             return
         }
         if (payload.kind === 'audio' && laneKind === 'audio') {
-            const media = this.store.project.media[payload.id]
+            const media = ownEntry(this.store.project.media, payload.id)
             if (!media || media.kind === 'image') return
             const clip = createAudioClip({ mediaId: media.id, name: media.name, start: t, duration: Math.min(media.duration || 10, seq.duration - t) })
             this.store.edit('Add audio', s => {
