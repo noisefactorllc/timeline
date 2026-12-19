@@ -51,7 +51,7 @@ const [
     model, edits, { frameAt, beatSeconds, barSeconds, clamp },
     { loadProject, listProjects, readPrefs, writePrefs, saveProject, saveFolderHandle, loadFolderHandle },
     { projectToFile, projectFromFile, PROJECT_EXTENSION }, { exportSequence }, { FolderSource, UrlSource },
-    { GraphicsRenderer }, { mediaKindOf }, { parseCaptions, captionClips, isCaptionFile },
+    { GraphicsRenderer }, { mediaKindOf, isReservedEffectName }, { parseCaptions, captionClips, isCaptionFile },
     { registerProjectEffects, readEffectZip, zipHoldsEffect, inlineEffects },
     { StartGate },
 ] = await Promise.all(MODULES.map(path => import(path).then(module => {
@@ -589,8 +589,16 @@ const actions = {
             return
         }
         const { func, definition, shaders } = effect
-        if (store.project.effects?.[func]) {
+        // Own entries only: `effects["constructor"]` would answer with the
+        // inherited member, and the import would be refused as a repeat.
+        if (Object.hasOwn(store.project.effects || {}, func)) {
             actions.status(`This project already has an effect named ${func}`)
+            return
+        }
+        // Refuse a reserved name before any file is written, so a refused
+        // effect leaves nothing behind in a project folder.
+        if (isReservedEffectName(func)) {
+            actions.status(`${filename} cannot be used: its name is a built-in object property name`)
             return
         }
         let entry = { definition, shaders }

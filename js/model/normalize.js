@@ -21,6 +21,14 @@ import { ADJACENT_EPS, transitionSpan } from './evaluate.js'
 import { isEaseName } from './ease.js'
 import { KEYABLE, DUCK_DEFAULTS, DUCK_DETECT } from './automation.js'
 
+/** Names an effect cannot take: the engine refuses a func named after an Object.prototype property, and assigning one to the effect table would set its prototype instead of an entry. */
+const RESERVED_EFFECT_NAMES = new Set([...Object.getOwnPropertyNames(Object.prototype), 'prototype'])
+
+/** Whether an effect name is a built-in object property name, which the engine reserves. */
+export function isReservedEffectName(func) {
+    return RESERVED_EFFECT_NAMES.has(func)
+}
+
 /** File extensions Timeline reads, with their kind and MIME type. A .webm is taken as video; its sound still plays from an audio clip. */
 export const MEDIA_TYPES = {
     wav: ['audio', 'audio/wav'], mp3: ['audio', 'audio/mpeg'], m4a: ['audio', 'audio/mp4'], aac: ['audio', 'audio/aac'],
@@ -96,6 +104,10 @@ export function normalizeProject(raw, { name: fallbackName = 'Untitled project' 
     const effects = {}
     for (const [func, e] of Object.entries(isObject(raw.effects) ? raw.effects : {})) {
         const where = `effect "${func}"`
+        if (RESERVED_EFFECT_NAMES.has(func)) {
+            report('error', where, 'its name is a built-in object property name, which the engine reserves')
+            continue
+        }
         if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(func)) {
             report('error', where, 'its name must be a DSL identifier (letters, digits and _, not starting with a digit)')
             continue

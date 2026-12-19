@@ -193,6 +193,21 @@ test('effects are kept by folder path or inline, and bad ones are reported', () 
     assert.equal(normalizeProject(minimal({ effects: { '': 1 } })).project.effects, undefined)
 })
 
+test('an effect named after an object property is reported and not kept', () => {
+    const { project, problems } = normalizeProject(minimal({
+        effects: {
+            ['__proto__']: { definition: { passes: [] }, shaders: {} },
+            constructor: { path: 'effects/constructor' },
+            toString: { path: 'effects/toString' },
+            flipTone: { path: 'effects/flipTone' },
+        },
+    }))
+    assert.deepEqual(Object.keys(project.effects), ['flipTone'])
+    assert.equal(Object.getPrototypeOf(project.effects), Object.prototype)
+    assert.deepEqual(problems.map(p => p.where), ['effect "__proto__"', 'effect "constructor"', 'effect "toString"'])
+    assert.match(problems[0].message, /built-in object property/)
+})
+
 test('files Timeline cannot open are refused with a reason', () => {
     assert.throws(() => normalizeProject([]), /JSON object/)
     assert.throws(() => normalizeProject({ schema: 99, sequences: { a: {} } }), /schema 99/)
