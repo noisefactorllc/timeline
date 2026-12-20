@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { boot } from './helpers.js'
+import { boot, expectNotice, snapshotToasts } from './helpers.js'
 
 const GLSL = readFileSync(new URL('../fixtures/flip-tone.glsl', import.meta.url), 'utf8')
 const DEFINITION = {
@@ -10,6 +10,10 @@ const DEFINITION = {
 }
 
 test('a Noisedeck effect zip imports, and a program reaches it with search user', async ({ page }) => {
+    // The notice lives for 3.2 s, so record it as it is inserted: a host that
+    // blocks its main thread through the insertion and the dismissal hides it
+    // from a locator query that starts after the block.
+    await snapshotToasts(page)
     const errors = await boot(page)
     await page.evaluate(async ({ definition, glsl }) => {
         const tl = window.__timeline
@@ -19,8 +23,7 @@ test('a Noisedeck effect zip imports, and a program reaches it with search user'
         const zip = zipSync({ 'flipTone/definition.json': strToU8(JSON.stringify(definition)), 'flipTone/glsl/flip.glsl': strToU8(glsl) })
         await tl.actions.handleFiles([new File([zip], 'flipTone.zip', { type: 'application/zip' })])
     }, { definition: DEFINITION, glsl: GLSL })
-    // The notice is brief, so look for it before doing anything else.
-    await expect(page.getByText('Added the effect flipTone. A program uses it with search user, then .flipTone()')).toBeVisible()
+    await expectNotice(page, 'Added the effect flipTone. A program uses it with search user, then .flipTone()')
     const result = await page.evaluate(async () => {
         const tl = window.__timeline
         // A red frame beneath, and a program above that flips it.
@@ -51,12 +54,13 @@ test('a Noisedeck effect zip imports, and a program reaches it with search user'
 })
 
 test('an effect zip that runs its own code is refused with the reason', async ({ page }) => {
+    await snapshotToasts(page)
     await boot(page, { demo: false })
     await page.evaluate(async () => {
         const { zipSync, strToU8 } = await import('fflate')
         const zip = zipSync({ 'definition.js': strToU8('export default {}'), 'glsl/x.glsl': strToU8('void main() {}') })
         await window.__timeline.actions.handleFiles([new File([zip], 'coded.zip', { type: 'application/zip' })])
     })
-    await expect(page.getByText(/coded\.zip holds a definition\.js, an effect that runs its own code/)).toBeVisible()
+    await expectNotice(page, 'coded.zip holds a definition.js, an effect that runs its own code. Timeline takes portable effects (a definition.json with its shaders), the form Noisedeck shares effects in')
     expect(await page.evaluate(() => window.__timeline.store.project.effects)).toBeUndefined()
 })

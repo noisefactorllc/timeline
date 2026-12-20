@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { zipSync, strToU8 } from 'fflate'
-import { boot } from './helpers.js'
+import { boot, expectNotice, snapshotToasts } from './helpers.js'
 
 // A portable effect declared as data (definition.json) hands on the texture
 // its outputTex field names: the engine's Effect constructor copies that field
@@ -40,10 +40,11 @@ async function registerEffect(page, effect, shaders) {
     await page.evaluate(async ({ func, zip }) => {
         await window.__timeline.actions.handleFiles([new File([zip], `${func}.zip`, { type: 'application/zip' })])
     }, { func: effect.func, zip: new Uint8Array(zip) })
-    await expect(page.getByText(`Added the effect ${effect.func}. A program uses it with search user, then .${effect.func}()`)).toBeVisible()
+    await expectNotice(page, `Added the effect ${effect.func}. A program uses it with search user, then .${effect.func}()`)
 }
 
 test('a portable effect hands on the texture its outputTex names to the next effect', async ({ page }) => {
+    await snapshotToasts(page)
     const bootErrors = await boot(page)
     const pageErrors = []
     page.on('pageerror', err => pageErrors.push(err.message))
@@ -77,6 +78,7 @@ test('a portable effect hands on the texture its outputTex names to the next eff
 })
 
 test('a portable effect with a blank handed-on texture name is refused', async ({ page }) => {
+    await snapshotToasts(page)
     await boot(page)
     const zip = zipSync({
         'blankHand/definition.json': strToU8(JSON.stringify({ ...PRODUCER, func: 'blankHand', name: 'blankHand', outputTex: '' })),
@@ -85,5 +87,5 @@ test('a portable effect with a blank handed-on texture name is refused', async (
     await page.evaluate(async zip => {
         await window.__timeline.actions.handleFiles([new File([zip], 'blank.zip', { type: 'application/zip' })])
     }, new Uint8Array(zip))
-    await expect(page.getByText('blank.zip cannot be used: outputTex must be a nonempty texture name')).toBeVisible()
+    await expectNotice(page, 'blank.zip cannot be used: outputTex must be a nonempty texture name')
 })

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { zipSync, strToU8 } from 'fflate'
-import { boot } from './helpers.js'
+import { boot, expectNotice, snapshotToasts } from './helpers.js'
 
 // An effect registers under its `func`, which a program reaches with
 // `search user` and `.func()`. The engine refuses a func named after an
@@ -33,14 +33,15 @@ const dropZip = (page, func) => page.evaluate(async ([bytes, name]) => {
 }, [new Uint8Array(zipOf(func)), `${func}.zip`])
 
 test('an effect zip named after an object property is refused for that reason', async ({ page }) => {
+    await snapshotToasts(page)
     const bootErrors = await boot(page, { demo: false })
     await page.evaluate(() => window.__timeline.actions.newProject())
 
     await dropZip(page, 'passThrough')
-    await expect(page.getByText('Added the effect passThrough')).toBeVisible()
+    await expectNotice(page, 'Added the effect passThrough. A program uses it with search user, then .passThrough()')
 
     await dropZip(page, 'constructor')
-    await expect(page.getByText('cannot be used: its name is a built-in object property name')).toBeVisible()
+    await expectNotice(page, 'constructor.zip cannot be used: its name is a built-in object property name')
 
     const added = await page.evaluate(() => Object.keys(window.__timeline.store.project.effects || {}))
     expect(added).toEqual(['passThrough'])
@@ -51,6 +52,7 @@ test('a refused effect zip leaves no folder in a project folder', async ({ page 
     await page.addInitScript(() => {
         window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('effect-names', { create: true })
     })
+    await snapshotToasts(page)
     const bootErrors = await boot(page, { demo: false })
     await page.evaluate(async () => {
         const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('effect-names', { create: true })
@@ -62,7 +64,7 @@ test('a refused effect zip leaves no folder in a project folder', async ({ page 
     await expect.poll(() => page.evaluate(() => window.__timeline.store.source?.writable === true)).toBe(true)
 
     await dropZip(page, 'constructor')
-    await expect(page.getByText('cannot be used: its name is a built-in object property name')).toBeVisible()
+    await expectNotice(page, 'constructor.zip cannot be used: its name is a built-in object property name')
 
     const names = await page.evaluate(async () => {
         const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('effect-names')

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { zipSync, strToU8 } from 'fflate'
-import { boot, settleAt } from './helpers.js'
+import { boot, expectNotice, settleAt, snapshotToasts } from './helpers.js'
 
 // A portable effect may pack its parameters into a byte-layout uniform block
 // instead of one uniform per parameter. The engine writes that block on
@@ -46,6 +46,7 @@ const readCentre = page => page.evaluate(() => {
 })
 
 test('a portable effect packs its byte-layout uniform block on WebGL2', async ({ page }) => {
+    await snapshotToasts(page)
     const errors = await boot(page, { demo: false })
     const zip = zipSync({
         [`${EFFECT.func}/definition.json`]: strToU8(JSON.stringify(EFFECT)),
@@ -54,7 +55,7 @@ test('a portable effect packs its byte-layout uniform block on WebGL2', async ({
     await page.evaluate(async zip => {
         await window.__timeline.actions.handleFiles([new File([new Uint8Array(zip)], 'layoutTint.zip', { type: 'application/zip' })])
     }, new Uint8Array(zip))
-    await expect(page.getByText('Added the effect layoutTint')).toBeVisible()
+    await expectNotice(page, 'Added the effect layoutTint. A program uses it with search user, then .layoutTint()')
 
     const state = await page.evaluate(async () => {
         const tl = window.__timeline

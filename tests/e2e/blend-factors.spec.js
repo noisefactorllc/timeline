@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { zipSync, strToU8 } from 'fflate'
-import { boot } from './helpers.js'
+import { boot, expectNotice, snapshotToasts } from './helpers.js'
 
 // A pass's declared blend factors name GL constants, and a zero factor must
 // resolve as zero: a pass that blends ["ONE", "ZERO"] replaces its output
@@ -37,7 +37,7 @@ async function registerViaZip(page) {
     await page.evaluate(async zip => {
         await window.__timeline.actions.handleFiles([new File([zip], 'blendReplaceProbe.zip', { type: 'application/zip' })])
     }, new Uint8Array(zip))
-    await expect(page.getByText('Added the effect blendReplaceProbe. A program uses it with search user, then .blendReplaceProbe()')).toBeVisible()
+    await expectNotice(page, 'Added the effect blendReplaceProbe. A program uses it with search user, then .blendReplaceProbe()')
 }
 
 /** Render the probe at two times and read one pixel of each frame. */
@@ -65,6 +65,7 @@ async function probePixels(page) {
 }
 
 test('a custom effect blending one over zero replaces its output every frame', async ({ page }) => {
+    await snapshotToasts(page)
     const bootErrors = await boot(page)
     const pageErrors = []
     page.on('pageerror', err => pageErrors.push(err.message))

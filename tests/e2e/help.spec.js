@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { boot } from './helpers.js'
+import { boot, expectNotice, snapshotToasts } from './helpers.js'
 
 // Help > Copy the Timeline skill prompt puts on the clipboard the prompt a
 // person pastes into their agent: read the agent guide this site publishes,
@@ -12,6 +12,7 @@ const PROMPT = [
 
 test('Help copies the prompt that teaches an agent the Timeline skill', async ({ page, context, baseURL }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(baseURL).origin })
+    await snapshotToasts(page)
     const errors = await boot(page, { demo: false })
     await page.evaluate(() => navigator.clipboard.writeText('before'))
 
@@ -21,7 +22,7 @@ test('Help copies the prompt that teaches an agent the Timeline skill', async ({
     await item.click()
 
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(PROMPT)
-    await expect(page.locator('.hf-toast')).toContainText('Prompt copied. Paste it into your agent to teach it the Timeline skill.')
+    await expectNotice(page, 'Prompt copied. Paste it into your agent to teach it the Timeline skill.')
     expect(errors).toEqual([])
 })
 
