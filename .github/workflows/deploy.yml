@@ -1,14 +1,7 @@
 name: Deploy
 
-# Scaffold is the sole authority for timeline deploys. This workflow runs
-# the unit suite and a syntax check, then fires the workflow_dispatch at
-# scaffold's static-site-release, which clones this repo at the pushed SHA,
-# stages a clean tree (index.html + css/ + js/ + img/ + media/ + schema/ +
-# cli/ + llms.txt + llms-full.txt), writes
-# deployment-meta.json, and publishes it to timeline.noisedeck.app.
-#
-# This repo carries no deploy secrets: only the EHSRE app private key,
-# which is scoped to dispatching scaffold workflows.
+# This workflow runs the unit suite and a syntax check, then requests the release
+# of the pushed commit. This repository carries no deploy credentials.
 
 on:
   workflow_dispatch:
@@ -53,28 +46,29 @@ jobs:
       - name: Unit tests
         run: npm test
 
-  trigger-scaffold-release:
-    name: Dispatch scaffold static-site-release
+  trigger-release:
+    name: Request the release
     needs: test
     runs-on: ubuntu-latest
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     steps:
-      - name: Mint scaffold GitHub App token
+      - name: Mint a token for the release
         id: app-token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
-          client-id: Iv23liy6T6BW0BXuZRzx
-          private-key: ${{ secrets.EHSRE_APP_PRIVATE_KEY }}
+          client-id: ${{ secrets.AUTOMATION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
           owner: noisefactorllc
-          repositories: scaffold
+          repositories: ${{ secrets.RELEASE_REPOSITORY }}
 
-      - name: Dispatch scaffold static-site-release for timeline
+      - name: Request the release
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          RELEASE_REPOSITORY: ${{ secrets.RELEASE_REPOSITORY }}
+          RELEASE_WORKFLOW: ${{ secrets.STATIC_SITE_RELEASE_WORKFLOW }}
         run: |
-          gh workflow run static-site-release.yml \
-            --repo noisefactorllc/scaffold \
+          gh workflow run "${RELEASE_WORKFLOW:?}" \
+            --repo "noisefactorllc/${RELEASE_REPOSITORY:?}" \
             --ref main \
             -f site=timeline \
             -f sha=${{ github.sha }}
-          echo "Dispatched scaffold static-site-release for timeline @ ${{ github.sha }}"
